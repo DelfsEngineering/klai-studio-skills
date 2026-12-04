@@ -33,16 +33,4 @@ Choosing and running a Greenfield or Legacy build. Entry rule first; don't infer
 
 ## Greenfield setup checklist
 
-The research doc does not yet write up a full checklist. The minimum it supports:
-
-- [ ] The helper file is hosted on the server (a person puts it there; storing its name in Klai does not host it).
-- [ ] In the primary file, install the helper's custom functions and scaffold scripts from the helper file's Integration tab.
-- [ ] A hook-pipeline user exists with Data Entry Only permissions and the XML and Data API extended privileges, with the same credentials in every file Klai touches. A person types credentials into Klai Studio; never write them in the run record, a file or chat.
-- [ ] Create a scoped hook set from the helper file's Integration tab, with a short name for the page workflow.
-- [ ] The page's `hookSetName` matches that folder; "Enable onFormRequest Hook" is on for pages that load data.
-- [ ] Keep the dispatching hooks thin: `onFormRequest` loads the model, `onUtility` branches on `options.type`, and a helper script does the work.
-- [ ] To debug, open the helper file's utility layout: incoming data on one side, data sent back on the other. If the record never shows up, the hook never reached the server. Wrong credentials or extended privileges for the pipeline user are the most common cause.
-- When an app is created through the Klai MCP, the helper database name is stored on the environment. It is not a login, and it does not host the file. The page may still need the helper file, the hook set, or both.
-- Install steps for the helper file: copy its custom functions into the primary file (File > Manage > Custom Functions), then paste its scaffold script folder into the Script Workspace. Both come from the helper file's Integration tab. Optional: add the primary file as an external data source in the helper file and point its transmitter script at the receiver script, so the helper can proxy hooks for local debugging.
-- Base tables: the selector table and layout for the universal CRUD (data-modeling.md), an `asJSON` calculation on each target table, and the helper file's Users table and layout (with an `oauthId` field if you use OAuth login). Any further base tables: Not yet documented.
-- Updating the helper file later: host the new copy, set up its account, import user records with auto-enter off, repoint external data sources, redo the transmitter and receiver scripts, enter the new credentials in Klai Studio (never in files), and test through the API endpoint.
+The full setup sequence (helper file, credentials, hook sets, test) is in setup.md. Follow it in order before the first hook.

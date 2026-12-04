@@ -1,12 +1,12 @@
 ---
 name: klai-filemaker-skill
-version: 0.3.1
+version: 0.3.2
 description: Guides Claris ADK / FileMaker developers building a Klai Studio app, either new or from an existing FileMaker file. Use when someone wants to turn FileMaker work into a Klai Studio app.
 ---
 # ADK to Klai: thin router. Load references only when the table below says so.
 ## No argument? Show this menu
 Show these, wait for a pick, start no work first.
-1. **Greenfield setup** (new app or lightly populated file): load `app-scenarios`, `core-concepts`, `data-modeling`, `hook-patterns`.
+1. **Greenfield setup** (new app or lightly populated file): load `app-scenarios`, `setup` (full setup sequence, before the first hook), `core-concepts`, `data-modeling`, `hook-patterns`.
 2. **Legacy port** (existing file, live data or scripts): load `app-scenarios`, `core-concepts`, `data-access-patterns`, `data-modeling` (the slice), `hook-patterns`.
 3. **Reference lookup:** the user picks a topic from the table; load only that file.
 ## Start here: ask first
@@ -30,10 +30,11 @@ A = scope and entry mode agreed. B = every hook backed by a loaded pattern file,
 | Reference | Read when |
 |---|---|
 | references/core-concepts.md | **MUST READ before building** (Gate B); how hooks reach FileMaker; sources |
+| references/setup.md | Greenfield setup: helper file, credentials, hook sets, `/api` test (menu option 1) |
 | references/data-modeling.md | Designing tables, selectors or JSON fields |
 | references/hook-patterns.md | Planning or building any hook (Gate B); all 23 hook types |
 | references/data-access-patterns.md | Reading or writing data, privileges, guards |
-| references/app-scenarios.md | Choosing Greenfield or Legacy, scoping, setup checklist |
+| references/app-scenarios.md | Choosing Greenfield or Legacy, scoping |
 | references/reference-artifacts.md | Need a template, signature or example |
 | references/server-behaviour.md | Request context, queues, cache, long jobs |
 | references/skill-operations.md | Fetch-from-main, update check, run record, friction reports |

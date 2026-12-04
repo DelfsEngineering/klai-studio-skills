@@ -4,7 +4,7 @@
 
 Guides Claris ADK / FileMaker developers building a Klai Studio app, either new or from an existing FileMaker file.
 
-**Status:** Draft (v0.3.1)
+**Status:** Draft (v0.3.2)
 
 **Entry point:** [SKILL.md](SKILL.md)
 
@@ -22,7 +22,7 @@ An invoices page for a lightly populated FileMaker file.
 4. Gate A: write the scope (one invoices page) in the record and tick it.
 5. Read `references/core-concepts.md` (the must-read), then `data-modeling.md`.
 6. Design the invoices page in Klai first. Set up the selector table, the related table occurrences and an `asJSON` field for invoices.
-7. Run the setup checklist in `app-scenarios.md`: helper file hosted, scripts installed, pipeline user, scoped hook set `invoices`. Set the page's hook set name to match and enable `onFormRequest`.
+7. Run the setup sequence in `references/setup.md`: helper file hosted, scripts installed, pipeline user, scoped hook set `invoices`. Set the page's hook set name to match and enable `onFormRequest`.
 8. First hook, `onFormRequest`: read the invoice with `GetColumn` on its `asJSON` field and write it to `$$BF_Model`. Tick it under "hooks built" once `hook-patterns.md` and `data-access-patterns.md` are loaded (Gate B).
 9. Test it alone: check the helper file's utility layout for the incoming and outgoing data, then load the page and see the invoice.
 10. Second hook, `onUtility` with `options.type` set to `save`: check ownership, then call the universal CRUD to write only the changed fields. Test it alone, with a guard loop showing errors as alerts.
