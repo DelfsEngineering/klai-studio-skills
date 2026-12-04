@@ -4,9 +4,11 @@
 
 Guides Claris ADK / FileMaker developers building a Klai Studio app, either new or from an existing FileMaker file.
 
-**Status:** Draft (v0.3.2)
+**Status:** Draft (v0.3.3)
 
 **Entry point:** [SKILL.md](SKILL.md)
+
+**Account needed:** you need a Klai Studio client account. Sign up for free at [www.klai.studio](https://www.klai.studio).
 
 ## Install
 
