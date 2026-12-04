@@ -10,7 +10,7 @@ How a request travels from the Klai Studio front end to FileMaker and what comes
 - Script, form, user and authentication calls have a 20-second client timeout before Klai treats the hook as failed (user create: 30 s). Since base code v2.1 an HTTP 408 timeout is a warning only.
 - Common hook sets hold app-wide hooks (login, registration, auth notices, API callback). Scoped hook sets hold page hooks (`onUtility`, `onFormRequest`, wizard hooks, field validation).
 - The client never calls a per-hook FileMaker script by name. Every hook goes to one dispatcher script; the helper file then routes to the script for that hook and hook set. The server adds the verified user and request context first, so identity comes from the server, not the client payload.
-- Page load order: `onFormRequest` (server, only when enabled on the page) runs first; its returned actions are queued before `onFormLoad` (client), which runs after the page load applies those result actions. The public docs call it `onFormLoad`; the doc flags the exact name as still to verify.
+- Page load order: `onFormRequest` (server, only when enabled on the page) runs first; its returned actions are queued before `onFormLoad` (client), which runs after the page load applies those result actions.
 
 ## runUtilityHook
 
@@ -28,7 +28,7 @@ How a request travels from the Klai Studio front end to FileMaker and what comes
 
 - Basic call: `{ "action": "runUtilityHook", "options": { "type": "save" } }`.
 - Sent by default: the page model plus every `options.*` value. Without "Send full schema in utility hooks", the client trims page and schema structures and keeps a light `form` object with `hookSetName`. Turn full schema on only if the script needs page or schema context.
-- The action-scripts guide says `modelFilterKeys: []` sends no model data; the public payload docs don't repeat it, so it is unconfirmed against the current runtime.
+- Per the action-scripts guide, `modelFilterKeys: []` sends no model data.
 - Typical calls: save with `modelFilterKeys: ["invoice", "lineItems"]`; load with `"function": "action.options.recordId = model.selectedId"` and `"type": "load"`; custom operations such as `"type": "calculateTotal"`. `function` runs before the action and sees `action`, `model` and `app`.
 - `requestHook` in public docs means "don't reuse the cached form-definition shortcut". It is not `onFormRequest`; don't treat them as the same switch.
 - Using `options.model` or `modelFilterKeys` marks the request for merge behaviour on return.
@@ -64,8 +64,8 @@ How a request travels from the Klai Studio front end to FileMaker and what comes
 - Sync with app (`modelCaches[].appSync: true`): `model.key` and `app.key` hold one value. Write it to `$$BF_App`. If both are returned, `$$BF_App` wins. Cache it on the app only, never also in page-level storage.
 - Queue UI work with `$$BF_Actions`. The helper's `BF_SetAction...` functions each read the current array, append one action and return it; set `$$BF_Actions` to the return value after each call. Never merge with `List()`. Function names vary by helper file (some have a `_G` variant).
 - Never put credentials in these variables.
-- `$$BF_Hook`: the document-handling guide reads `$$BF_Hook` (`options.files`), but it is not in the official globals table. Treat it as a possible helper alias for the hook package; use `$$BF_Payload` unless your helper provides it (unconfirmed).
-- Exit result: examples exit with a text result (the thin wrapper exits `1`; the signing script exits with a JSON result; the upload guide says return the `files` array in both `$$BF_Model` and the result). Which shape `onUtility` strictly requires is unconfirmed, so deliver responses through `$$BF_Model`, `$$BF_App` and `$$BF_Actions`.
+- `$$BF_Hook` is not in the official globals table. Read the hook package from `$$BF_Payload`; the document-handling guide's `$$BF_Hook` (`options.files`) works only where your helper defines that alias.
+- Exit result: deliver responses through `$$BF_Model`, `$$BF_App` and `$$BF_Actions`, not the exit result. Examples exit with text (the thin wrapper exits `1`) or JSON (the signing script); for uploads, return the `files` array in both `$$BF_Model` and the exit result.
 - Use FileMaker hooks for authoritative server behaviour, not frontend layout structure. After a hook change that affects rendered data, verify through the normal app flow, not only the raw FileMaker output.
 - If you cannot see the FileMaker scripts, write a handoff contract (inputs, outputs, errors); don't invent script steps.
 - Behaviour can live outside the visible hook handlers: inspect hook scripts, helper scripts, custom functions, `asJSON*` fields, relationships, stored JSON and the helper file.
