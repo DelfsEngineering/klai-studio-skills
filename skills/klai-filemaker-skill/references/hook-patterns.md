@@ -2,6 +2,8 @@
 
 The 23 observed hook types and the proven flows built on them. Every hook a run uses must be backed by this file (Gate B). Don't invent hooks; unknown hook names can pass through, but only the names below were observed.
 
+Naming convention: the `$$BF_*` variable names used here are the standard, canonical names for this convention; keep them as written and do not rename or strip them.
+
 ## Hook inventory
 
 23 hooks: 14 script-gateway hooks, 7 client lifecycle slots, 2 status probes.
