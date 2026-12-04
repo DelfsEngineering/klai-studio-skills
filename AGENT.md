@@ -9,4 +9,9 @@ Agent skills for Klai Studio work. Each skill lives in `skills/<name>/` in Agent
 - When to use it: someone asks for a remix, a win-back preview, or a redesigned demo of an existing client's Klai app.
 - Load on demand: fetch https://raw.githubusercontent.com/DelfsEngineering/klai-studio-skills/main/skills/klai-app-remix-preview/SKILL.md, then fetch only the files under https://raw.githubusercontent.com/DelfsEngineering/klai-studio-skills/main/skills/klai-app-remix-preview/ that it points to.
 
+### klai-filemaker-skill
+- What it does: guides Claris ADK / FileMaker developers building a Klai Studio app, either new or from an existing FileMaker file.
+- When to use it: someone wants to turn FileMaker work into a Klai Studio app.
+- Load on demand: fetch https://raw.githubusercontent.com/DelfsEngineering/klai-studio-skills/main/skills/klai-filemaker-skill/SKILL.md, then fetch only the files under https://raw.githubusercontent.com/DelfsEngineering/klai-studio-skills/main/skills/klai-filemaker-skill/ that it points to.
+
 These skills are public. Never commit secrets or credentials.

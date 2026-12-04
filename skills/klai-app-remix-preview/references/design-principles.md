@@ -13,7 +13,7 @@ Judgment checks, not a template. Break one when the user profile or content call
 ## Sources
 - iov studio labs, The Tells: https://labs.iovstudio.kr/papers/ai-design-tells.pdf
 - hankimis/ai-design-tells: https://github.com/hankimis/ai-design-tells
-- The anti-slop design law: https://pols.dev/slop.md
+- The anti-slop design law (pols.dev; the site no longer responds)
 - Sailop, AI Slop Encyclopedia: https://sailop.com/blog/ai-slop-encyclopedia
 - NN/g, Cards: https://www.nngroup.com/articles/cards-component/
 - Linear, How we redesigned the Linear UI: https://linear.app/now/how-we-redesigned-the-linear-ui
