@@ -10,14 +10,28 @@ description: >-
 
 Thin router. Load reference files only when the table below says so.
 
-1. **Fetch from main.** At the start of each run, fetch this SKILL.md from `main`. The fetched copy governs the run; record its commit in the run record.
-2. **Update check** (at most once a day, skip if `KLAI_NO_UPDATE_CHECK` is set). State lives in `~/.klai-skills/klai-filemaker-skill-update.json` (`lastCheck`, `latestVersion`, `notifiedVersion`, `notifiedAt`). Fetch raw `VERSION` from `main`, compare as dotted semver with the bundled `VERSION`. If remote is newer, give a one-sentence notice only; never auto-update. Write `lastCheck` even when the fetch fails.
-3. **Record.** Copy `assets/record-template.md` to `adk-runs/<slug>/RECORD.md` and tick its boxes as the run goes.
-4. **Entry.** Ask: "New app or existing FileMaker file?"
-   - New app, or an existing file with structure but little or no production data and no critical scripts in use: **Greenfield** with a seed file; its tables are a starting schema to refine.
-   - Real production data, active scripts or dependent workflows: **Legacy**.
-   - Unsure: ask whether anyone relies on the file today.
-5. **Gates.** A = scope and entry mode agreed. B = every hook backed by a loaded pattern file. C = each hook tested on its own.
+## Start here: ask first
+
+Ask: "New app or existing FileMaker file?" Then apply this rule:
+
+1. **Greenfield with a seed file:** a new app, or an existing file that is lightly populated (structure but little or no production data, no critical scripts in use). Its tables are a starting schema to refine.
+2. **Legacy pipeline:** real production data, active scripts or dependent workflows.
+3. **Unsure:** ask whether anyone relies on the file today.
+4. Don't infer the mode. Record the answer in the run record.
+
+## Every run
+
+The first two run silently before or alongside the first question.
+
+- **Fetch from main.** Fetch this SKILL.md from `main`. The fetched copy governs the run; record its commit in the run record.
+- **Update check** (at most once a day; skip if `KLAI_NO_UPDATE_CHECK` is set). State lives in `~/.klai-skills/klai-filemaker-skill-update.json` (`lastCheck`, `latestVersion`, `notifiedVersion`, `notifiedAt`). Fetch raw `VERSION` from `main` and compare as dotted semver with the bundled `VERSION`. If remote is newer, give a one-sentence notice only; never auto-update. Write `lastCheck` even when the fetch fails.
+- **Record.** Copy `assets/record-template.md` to `adk-runs/<slug>/RECORD.md` and tick its boxes as the run goes.
+
+## Gates
+
+A = scope and entry mode agreed. B = every hook backed by a loaded pattern file. C = each hook tested on its own.
+
+## References (read on demand only)
 
 | Reference | Read when |
 |---|---|
@@ -29,3 +43,10 @@ Thin router. Load reference files only when the table below says so.
 | references/reference-artifacts.md | Need a template, signature or example |
 | references/server-behaviour.md | Request context, queues, cache, long jobs |
 | references/skill-operations.md | Fetch-from-main, update check, run record |
+
+## TODO (not ready yet)
+
+- Reference files are stubs; fill them with content from the companion guide.
+- A menu to show when the skill is started with no argument.
+- A must-read reference before any build step.
+- A fuller cover page with install steps and one worked example.
