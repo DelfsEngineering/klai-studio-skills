@@ -4,7 +4,7 @@
 
 Guides Claris ADK / FileMaker developers building a Klai Studio app, either new or from an existing FileMaker file.
 
-**Status:** Draft (v0.3.0)
+**Status:** Draft (v0.3.1)
 
 **Entry point:** [SKILL.md](SKILL.md)
 

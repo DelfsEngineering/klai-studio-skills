@@ -7,10 +7,10 @@ How a request travels from the Klai Studio front end to FileMaker and what comes
 - `runUtilityHook` is a browser-side action, not a FileMaker hook. The browser packages a payload; the server-side `onUtility` script in the page's hook set runs in FileMaker.
 - FileMaker can return `model`, `app`, `actions`, and `pages` / `form` updates. Returned actions are inserted back into the active action thread.
 - Two meanings of "hook". **Server hooks**: Klai calls your FileMaker script. **Lifecycle hooks** (`onAppLoad`, `onFormLoad`, component hooks): client-side named actions that call FileMaker only if one of their actions is `runUtilityHook`.
-- A server hook has 20 seconds before Klai treats it as failed.
+- Script, form, user and authentication calls have a 20-second client timeout before Klai treats the hook as failed (user create: 30 s). Since base code v2.1 an HTTP 408 timeout is a warning only.
 - Common hook sets hold app-wide hooks (login, registration, auth notices, API callback). Scoped hook sets hold page hooks (`onUtility`, `onFormRequest`, wizard hooks, field validation).
 - The client never calls a per-hook FileMaker script by name. Every hook goes to one dispatcher script; the helper file then routes to the script for that hook and hook set. The server adds the verified user and request context first, so identity comes from the server, not the client payload.
-- Page load order: `onFormRequest` (server, only when enabled on the page) runs first; its returned actions are queued before `onFormLoad` (client), which runs just before render.
+- Page load order: `onFormRequest` (server, only when enabled on the page) runs first; its returned actions are queued before `onFormLoad` (client), which runs after the page load applies those result actions. The public docs call it `onFormLoad`; the doc flags the exact name as still to verify.
 
 ## runUtilityHook
 

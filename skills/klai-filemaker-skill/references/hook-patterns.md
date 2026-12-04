@@ -12,22 +12,22 @@ Naming convention: the `$$BF_*` variable names used here are the standard, canon
 
 | Hook | When it fires | Typical use |
 |---|---|---|
-| `onFormRequest` | Page load, when enabled on the page. Skipped with query `_onFormRequest=0`. Auth runs first | Fill `$$BF_Model` for the page; refuse the page (ownership, plan). An error code fails the load |
+| `onFormRequest` | Page load, when enabled on the page. Skipped with query `_onFormRequest=0`; server-rendered page fetches don't set that skip. Auth runs first | Fill `$$BF_Model` for the page; refuse the page (ownership, plan). An error code fails the load |
 | Field validation | A field with an `fmsHook` validator, debounced 500 ms | Return `validation.error` messages for one field |
 | Data fetch | A client data-fetch event on the page | Return `data` for the page |
 | `onTabChange` | Wizard tab change, when server validation is on | Allow or block the tab with `allowTabChange` |
 | `onUtility` | The `runUtilityHook` action | Page actions: save, delete, refresh, branch on `options.type` |
 | `onComplete` | `runOnCompleteHook`, after client validation | Finish a wizard; returned actions run, no actions means go to `/` |
-| `onBeforeRegistration` | Before a new user record is created (password signup or new OAuth user) | Allow or block signup with `model.createUser` |
+| `onBeforeRegistration` | Before a new user record is created (password signup or new OAuth user). Returning sign-ins and internal creates skip it | Allow or block signup with `model.createUser` |
 | `onRegistration` | After the user is created and verification sent | Post-signup logic; failure does not delete the user |
 | `onLogin` | After a successful login (standard or OAuth) | App flags, role-based actions, redirect override |
 | `onAuthNotifier` | Server auth-mail notifier; trusted server only | Send verification, reset and magic-link mail by `type` |
 | `onApiCall` | Any method on `/api*`; trusted server only | External callbacks, data endpoints, entry links |
 | Message received | Realtime channel `receive` and `listen` modes; trusted server only | React to a channel message |
 | `onSiteMap` | `GET /sitemap.xml` | Add dynamic clean URLs to the sitemap |
-| AI assistant tool | Assistant or MCP tool calls; trusted server only | Run a named tool; function name is inside the payload |
+| AI assistant tool | Assistant or MCP tool calls; trusted server only. Semantic search doesn't use this hook | Run a named tool; function name is inside the payload |
 
-**Client lifecycle slots (7).** Action arrays on the site, page or component. They call FileMaker only if an action is `runUtilityHook`.
+**Client lifecycle slots (doc count 7; see the note below the table).** Action arrays on the site, page or component. They call FileMaker only if an action is `runUtilityHook`.
 
 | Hook | When it fires | Typical use |
 |---|---|---|
@@ -38,14 +38,14 @@ Naming convention: the `$$BF_*` variable names used here are the standard, canon
 | `onMount` | After the before-mount slot finishes | Start the component |
 | `onUpdated` / `onBeforeDestroy` / `onDestroyed` | Component update and removal | Component clean-up |
 
-The research counts seven slots but groups the last three in one row. Which exact seven: Not yet documented. Public docs also list `onDeployPost` (after a completed deployment) as an app-wide lifecycle hook.
+The doc's lists name 8 slots: `onAppLoad`, `onDeployPost`, `onFormLoad`, `onBeforeMount`, `onMount`, `onUpdated`, `onBeforeDestroy`, `onDestroyed` (the public lifecycle list). The observed table has the client `onLogin` slot in place of `onDeployPost`. The doc's count of 7 doesn't match either of its own lists.
 
 **Status probes (2).** Diagnostics that run the dispatcher through the Data API.
 
 | Hook | When it fires | Typical use |
 |---|---|---|
-| End-to-end probe | A diagnostics status check | Pass or fail evidence: HTTP code and script error |
-| Helper-to-business connection probe | A status check of helper-to-business connectivity | Confirm the two files can reach each other |
+| End-to-end probe | A diagnostics status check; runs only when the gateway is the FileMaker Data API; 15 s default timeout | Pass or fail evidence: HTTP code and script error |
+| Helper-to-business connection probe | A status check of helper-to-business connectivity; FileMaker Data API gateway only | Confirm the two files can reach each other |
 
 **Behaviour notes**
 - No logout hook. Logout signs out, then the current action continues.
@@ -73,11 +73,13 @@ The research counts seven slots but groups the last three in one row. Which exac
 
 ## Hook-to-utility-to-CRUD flow
 
+These are typical patterns, not mandates.
+
 - A hook such as `onFormRequest` or `onLogin` is the entry point. It hands off to a utility script instead of doing the work.
 - **Refresh:** type `refresh` calls the `onFormRequest` logic. The page shows its existing data at once while the hook re-runs in the background.
 - **Save:** type `save` jumps to a utility script in a helper script folder. It validates ownership and access (not JSON schema), then calls the universal CRUD to update only the right fields.
 - The universal CRUD is optional but fast and tidy (see data-access-patterns.md).
-- End to end: a button runs `runUtilityHook` with `type: "save"` and the `modelFilterKeys` it needs. Klai attaches the verified user and sends it to the dispatcher, which routes to `onUtility` in the page's hook set. `onUtility` reads the type, branches, and jumps to the utility script. The utility script checks ownership, calls `<CRUD script>` with `table` and `object`, and checks the result with a guard loop. On success the hook re-runs the `onFormRequest` logic (refresh), writes changed data to `$$BF_Model`, and queues alerts or a path on `$$BF_Actions`. The client merges the model and runs the actions in order.
+- End to end: a button runs `runUtilityHook` with `type: "save"` and the `modelFilterKeys` it needs. Klai attaches the verified user and sends it to the dispatcher, which routes to `onUtility` in the page's hook set. `onUtility` reads the type, branches, and jumps to the utility script. The utility script validates ownership and access, then calls `<CRUD script>` with `table` and `object` to update only the appropriate fields. The client applies whatever the hook returns: model merge and queued actions.
 
 ```txt
 on hook:
