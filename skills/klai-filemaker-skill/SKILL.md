@@ -1,5 +1,5 @@
 ---
-name: klai-adk-to-klai
+name: klai-filemaker-skill
 version: 0.1.0
 description: >-
   Guides Claris ADK / FileMaker developers building a Klai Studio app, either
@@ -11,7 +11,7 @@ description: >-
 Thin router. Load reference files only when the table below says so.
 
 1. **Fetch from main.** At the start of each run, fetch this SKILL.md from `main`. The fetched copy governs the run; record its commit in the run record.
-2. **Update check** (at most once a day, skip if `KLAI_NO_UPDATE_CHECK` is set). State lives in `~/.klai-skills/klai-adk-to-klai-update.json` (`lastCheck`, `latestVersion`, `notifiedVersion`, `notifiedAt`). Fetch raw `VERSION` from `main`, compare as dotted semver with the bundled `VERSION`. If remote is newer, give a one-sentence notice only; never auto-update. Write `lastCheck` even when the fetch fails.
+2. **Update check** (at most once a day, skip if `KLAI_NO_UPDATE_CHECK` is set). State lives in `~/.klai-skills/klai-filemaker-skill-update.json` (`lastCheck`, `latestVersion`, `notifiedVersion`, `notifiedAt`). Fetch raw `VERSION` from `main`, compare as dotted semver with the bundled `VERSION`. If remote is newer, give a one-sentence notice only; never auto-update. Write `lastCheck` even when the fetch fails.
 3. **Record.** Copy `assets/record-template.md` to `adk-runs/<slug>/RECORD.md` and tick its boxes as the run goes.
 4. **Entry.** Ask: "New app or existing FileMaker file?"
    - New app, or an existing file with structure but little or no production data and no critical scripts in use: **Greenfield** with a seed file; its tables are a starting schema to refine.

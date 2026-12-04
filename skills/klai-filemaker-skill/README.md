@@ -1,6 +1,6 @@
 # ADK to Klai
 
-**Skill:** `klai-adk-to-klai`
+**Skill:** `klai-filemaker-skill`
 
 Guides Claris ADK / FileMaker developers building a Klai Studio app, either new or from an existing FileMaker file.
 
