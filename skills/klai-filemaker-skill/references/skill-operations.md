@@ -1,15 +1,26 @@
 # Skill operations
 
-How this skill keeps itself current and records progress.
+How this skill keeps itself current and records progress, as opposed to what it teaches builders.
 
 ## Fetch-from-main rule
 
-TODO
+- At the start of each run, fetch `SKILL.md` from `main` of the klai-studio-skills repository. The fetched copy governs the run. A local copy, or a file already open, never does.
+- Write the commit it came from into the run record before other work. If the commit is not in the record, the run has not started.
+- Fetch references on demand only, one at a time. Do not clone the repository.
 
 ## Update check design
 
-TODO
+Notify only. Never auto-update, and never rewrite skill files during a session.
+
+- **Mechanism:** markdown-only, no binary or shell wrapper. Fetch the raw `VERSION` from `main` (https://raw.githubusercontent.com/DelfsEngineering/klai-studio-skills/main/skills/klai-filemaker-skill/VERSION). Compare it with the bundled `VERSION`; `SKILL.md` frontmatter `version` holds the same value.
+- **Throttle:** at most once a day. State file `~/.klai-skills/klai-filemaker-skill-update.json` with `lastCheck`, `latestVersion`, `notifiedVersion`, `notifiedAt`. Write `lastCheck` even when the fetch fails or times out: use a short timeout, then carry on silently. Optionally mention the same version at most once a week.
+- **Compare:** dotted numeric semver, missing parts count as 0. Say something only when the remote version is greater.
+- **Notice:** one sentence, for example "A newer klai-filemaker-skill (vX) is available. Update the installed copy later." Update only if the user asks in a later turn.
+- **Opt-out:** set `KLAI_NO_UPDATE_CHECK`.
 
 ## Checkbox progress record
 
-TODO
+- Copy `assets/record-template.md` to `adk-runs/<slug>/RECORD.md` at the start of the run and tick boxes as work proceeds.
+- It holds: the skill commit and date, the entry mode, gates A to C, hooks built, hooks tested.
+- Gate A is ticked only when scope and entry mode are written in the record. Gate B needs every hook the run uses to be backed by a loaded pattern file. Gate C needs each hook tested on its own.
+- Never put credentials in the record.
