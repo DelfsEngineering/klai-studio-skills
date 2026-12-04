@@ -53,16 +53,18 @@ Set Variable [ $$BF_App ; JSONSetElement ( $$BF_App ; "recent" ; $rows ; JSONArr
 - A lightweight alternative to pagination: sort the found set, omit everything after N, and send the summary. Offset pagination was not observed.
 
 ```txt
+Go to Layout [ "<ListLayout>" ]
 Sort Records [ by <modified field> ; descending ]
 If [ Get ( FoundCount ) > $n ]
   Go to Record/Request/Page [ $n + 1 ]
   Omit Multiple Records [ Get ( FoundCount ) - $n ]
 End If
+Set Variable [ $$BF_App ; JSONSetElement ( $$BF_App ; "recent" ; <summary JSON> ; JSONArray ) ]
 ```
 
 ## Long work on the server
 
-- Limits: server hooks have 20 seconds before Klai treats them as failed; user create has 30 because it also runs registration. The browser allows 30 seconds for a whole sign-up request. There is no retry. FileMaker error 1629 maps to Timeout; HTTP 408 only labels the error page.
+- Limits: server hooks have 20 seconds before Klai treats them as failed; user create has 30 because it also runs registration. The browser allows 30 seconds for a whole sign-up request. There is no retry after a timeout. FileMaker error 1629 maps to Timeout; HTTP 408 only labels the client error page, and since base code v2.1 a 408 is a warning only. The client waits for the socket to be online before any hook call. Keep script run time short under traffic.
 - Keep short work in the hook. Send only slow work to the server: `Perform Script on Server` with Wait off, plus a short interrupt check inside long loops.
 - For API callbacks, queue the work and return a token or status instead of making the caller wait.
 
@@ -75,4 +77,6 @@ Loop
 End Loop
 ```
 
-- Not yet documented: what the user sees on timeout in every hook, and a tested long-running pattern beyond the above. Transactions, Freeze Window and cookie handling in hook scripts were not observed.
+- Slow API work: queue a workflow and return only what can be prepared quickly, such as a token or processing status. For slow utility hooks on the client side, `nonBlocking` lets other actions run meanwhile.
+- Login hook failures surface as error 10157 (OAuth login: 10158), usually a FileMaker-side issue.
+- Not yet documented: what the end user sees on a timeout in each hook. Transactions, Freeze Window, offset pagination and cookie handling in hook scripts were not observed.

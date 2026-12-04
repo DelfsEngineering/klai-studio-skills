@@ -13,7 +13,16 @@ How to shape FileMaker tables and JSON so hooks can read and write them generica
 ## Related JSON list instead of portals
 
 - Don't load a portal to get related rows. Set a selector key, read a prepared related-JSON calculation, put it on `$$BF_Model` (or `$$BF_App`), then queue a named action so a filter can run client-side.
-- Pseudocode and notes are in hook-patterns.md and server-behaviour.md.
+- Pattern (used in `onFormRequest`):
+
+```txt
+Go to Layout [ "<SelectorLayout>" ]
+Set Field [ <SelectorTable>::<matchKey> ; $keyList ]
+Set Variable [ $rows ; <related JSON calc> ]
+Set Variable [ $$BF_Model ; JSONSetElement ( $$BF_Model ; "rows" ; $rows ; JSONArray ) ]
+Set Variable [ $$BF_Actions ; BF_SetAction_namedAction ( "<filter named action>" ) ]
+Go to Layout [ original layout ]
+```
 
 ## Calculated JSON fields and stored JSON
 

@@ -91,7 +91,8 @@ Exit Script [ Text Result: 1 ]
 
 - Return the `files` array both on `$$BF_Model._uploadSignedUrls` and in the signing script's result. A FileMaker result of `{ "error": {} }` is not a failure to the front end; only a non-empty `error` object is.
 - Proxy path: `runUtilityHook` (`uploadHandler`) sends `{ files: [ { url, fileName, uuid } ] }`; create the record, then Insert from URL into the container within 24 hours. Check extended privileges and network access for the container.
-- Not yet documented: the exact Insert from URL step form in your FileMaker version, and the PUT URL expiry to sign (one source says 15 minutes, another 30; GET is 24 hours).
+- The source guide writes Insert from URL inside a Set Field calculation, which is not how that step is normally used; it is probably a standalone Insert from URL step into the container field (confirm in your FileMaker version).
+- Expiry: the guide's script signs PUT URLs for 900 seconds (15 minutes) and GET URLs for 86400 seconds (24 hours); one line in the same guide says PUT is 30 minutes. Pick one and document it.
 - Each uploader instance needs a unique name.
 
 ## API callback response envelope

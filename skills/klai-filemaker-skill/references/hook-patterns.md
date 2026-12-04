@@ -53,7 +53,23 @@ The research counts seven slots but groups the last three in one row. Which exac
 - `onLogin` redirect order: a returned path action, then the `?redirect` query, then `/`. Only return a path to override.
 - The login hook is separate from the client `onLogin` named action; don't assume an order between them.
 - No script-call retry after the 20-second limit; user create allows 30 seconds because it also runs registration.
-- Not yet documented: FileMaker script names inside each hook-set folder, and custom hook names deployed in a given environment.
+- Gateway classes: anonymous-safe hooks; hooks that need a signed-in user (including login); hooks only the server may call (auth notifier, message received, AI assistant tool, API callback). Unknown hook names are allowed with a warning, so no list of custom names exists.
+- Each hook set is a script folder: scoped sets hold `onUtility` and, when enabled, `onFormRequest`; the helper file resolves the folder from `hookSetName` and the common hook-set name. Script names beyond that: Not yet documented.
+
+## Hook details by type
+
+- **`onFormRequest`:** fires after auth and cache hooks when enabled. A `data.code` in the result fails the load. The client won't serve its cached copy when the hook is on. Returned actions queue before `onFormLoad`.
+- **`onLogin`:** server hook after authentication, with only `{ query }` in the payload; identity comes from the session. It can load flags, return role-based actions, or override the destination. Failures map to error 10157 (OAuth: 10158). The client `onLogin` named action (`site.content.namedActions.onLogin`) is separate; use the server hook for FileMaker logic and the named action for browser work.
+- **`onBeforeRegistration`:** `model.createUser` true allows, false blocks (the sign-up page shows "User not authorized to register"). A missing hook allows signup. For a new OAuth user read `email`, `nameFirst`, `nameLast` from `$$BF_User` (registration input, not yet a signed-in user). It is separate from the helper file's "Auto Enable User Accounts", which only decides whether a new user can sign in.
+- **`onRegistration`:** runs in the same sign-up request, so a long script delays the response (the browser allows 30 seconds). Payload: `data.user` (the new record; the helper replaces it with the users table's `asJSON`), `data.model` (sign-up page model without passwords), `data.form`, `data.pages`, `data.query`. Returned actions join the sign-up thread; none means the browser goes to the dashboard. An error leaves the user in place and stops the thread.
+- **`onAuthNotifier`:** the verification mail sent at registration also carries `data.model`; later resends, resets and magic links don't.
+- **`onApiCall`:** the endpoint is `/api*`; GET, POST, PUT, PATCH and DELETE; text, JSON and XML bodies. Structure a multi-endpoint API as a versioned dispatcher script that parses the endpoint and calls one script per endpoint; each endpoint gathers data and formats the response rather than holding business logic, and logs at its head. Rough capacity: about 20 concurrent calls or 1800 calls a minute, depending on the server. The envelope is in reference-artifacts.md.
+- **`onSiteMap`:** return `response.urls`, each with `loc` (must start with `/`) and optional `lastmod`. A missing or malformed hook falls back to the static sitemap; the result is cached for an hour.
+- **Field validation:** set `validation.error` to pass messages back; `$validation` holds `value`, `field`, `model` and `error`; `$actions` can inject workflow changes. An error code alerts and returns false.
+- **`onComplete`:** wizard pages only. If `wizardOnComplete_actions` is set, those client actions replace the hook.
+- **Message received:** `receive` is awaited but its return value isn't applied; `listen` isn't awaited. Authenticated join, leave and send go through helper scripts.
+- **AI assistant tool:** the function name is inside the payload, not the script name. `nonBlocking: true` returns to the model at once.
+- **`onDeployPost`:** payload carries `source`, `reason`, `deployedAt`, `version`, `note`, `idEnvironment`, `idApp`. Without a handler the client shows a refresh banner.
 
 ## Hook-to-utility-to-CRUD flow
 
@@ -61,6 +77,7 @@ The research counts seven slots but groups the last three in one row. Which exac
 - **Refresh:** type `refresh` calls the `onFormRequest` logic. The page shows its existing data at once while the hook re-runs in the background.
 - **Save:** type `save` jumps to a utility script in a helper script folder. It validates ownership and access (not JSON schema), then calls the universal CRUD to update only the right fields.
 - The universal CRUD is optional but fast and tidy (see data-access-patterns.md).
+- End to end: a button runs `runUtilityHook` with `type: "save"` and the `modelFilterKeys` it needs. Klai attaches the verified user and sends it to the dispatcher, which routes to `onUtility` in the page's hook set. `onUtility` reads the type, branches, and jumps to the utility script. The utility script checks ownership, calls `<CRUD script>` with `table` and `object`, and checks the result with a guard loop. On success the hook re-runs the `onFormRequest` logic (refresh), writes changed data to `$$BF_Model`, and queues alerts or a path on `$$BF_Actions`. The client merges the model and runs the actions in order.
 
 ```txt
 on hook:
@@ -103,3 +120,9 @@ End If
 Perform Script [ "<notification script>" ; Parameter: JSONSetElement ( "" ;
   [ "to" ; $email ; JSONString ] ; [ "type" ; $type ; JSONString ] ; [ "merge" ; $merge ; JSONObject ] ) ]
 ```
+
+## Observed but not common
+
+- A start marker (script name and "Start") appended to a log at the top of most hooks; the hook does nothing else with it.
+- A hook occasionally writes fields on a layout and commits directly instead of going through the selector CRUD. Rare.
+- Not observed: transactions, Freeze Window, offset pagination, cookie handling in hook scripts.

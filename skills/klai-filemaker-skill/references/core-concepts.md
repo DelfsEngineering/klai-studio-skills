@@ -28,7 +28,9 @@ How a request travels from the Klai Studio front end to FileMaker and what comes
 
 - Basic call: `{ "action": "runUtilityHook", "options": { "type": "save" } }`.
 - Sent by default: the page model plus every `options.*` value. Without "Send full schema in utility hooks", the client trims page and schema structures and keeps a light `form` object with `hookSetName`. Turn full schema on only if the script needs page or schema context.
-- `modelFilterKeys: []` is said to send no model data; Not yet documented in the public payload docs, so confirm before relying on it.
+- The action-scripts guide says `modelFilterKeys: []` sends no model data; the public payload docs don't repeat it, so it is unconfirmed against the current runtime.
+- Typical calls: save with `modelFilterKeys: ["invoice", "lineItems"]`; load with `"function": "action.options.recordId = model.selectedId"` and `"type": "load"`; custom operations such as `"type": "calculateTotal"`. `function` runs before the action and sees `action`, `model` and `app`.
+- `requestHook` in public docs means "don't reuse the cached form-definition shortcut". It is not `onFormRequest`; don't treat them as the same switch.
 - Using `options.model` or `modelFilterKeys` marks the request for merge behaviour on return.
 - Named actions live on the page (`$.form.namedActions`) or site-wide (`$.content.namedActions`). Page level is checked first, then site-wide.
 - `runOnCompleteHook` runs the completion flow and waits. On wizard pages the server hook is `onComplete`. If `wizardOnComplete_actions` is set, those client actions run instead; call a utility hook yourself for server work.
@@ -40,7 +42,7 @@ How a request travels from the Klai Studio front end to FileMaker and what comes
 - Names must stay in sync. If you rename the set in Klai, rename the FileMaker folder and update any `options.hookSetName` overrides. A mismatch means `runUtilityHook` has nowhere to land.
 - "Enable onFormRequest Hook" on the Integration tab turns on the server hook that runs before each page load so FileMaker can fill the model. Turn it on for pages whose data comes from FileMaker.
 - `$.form.sendFullSchema` is the full-schema switch. Leave it off by default.
-- Exact schema path for the onFormRequest switch: Not yet documented; confirm it before editing.
+- The integration guide maps the onFormRequest switch to `$.form.onRequest.enabled` and tells you to confirm that path with a schema read before editing it.
 
 ## Hook and model variables back into FileMaker
 
@@ -62,4 +64,14 @@ How a request travels from the Klai Studio front end to FileMaker and what comes
 - Sync with app (`modelCaches[].appSync: true`): `model.key` and `app.key` hold one value. Write it to `$$BF_App`. If both are returned, `$$BF_App` wins. Cache it on the app only, never also in page-level storage.
 - Queue UI work with `$$BF_Actions`. The helper's `BF_SetAction...` functions each read the current array, append one action and return it; set `$$BF_Actions` to the return value after each call. Never merge with `List()`. Function names vary by helper file (some have a `_G` variant).
 - Never put credentials in these variables.
-- Not yet documented: whether `$$BF_Hook` is a helper alias for the hook package, and which exit-result shape `onUtility` requires beyond the variables above.
+- `$$BF_Hook`: the document-handling guide reads `$$BF_Hook` (`options.files`), but it is not in the official globals table. Treat it as a possible helper alias for the hook package; use `$$BF_Payload` unless your helper provides it (unconfirmed).
+- Exit result: examples exit with a text result (the thin wrapper exits `1`; the signing script exits with a JSON result; the upload guide says return the `files` array in both `$$BF_Model` and the result). Which shape `onUtility` strictly requires is unconfirmed, so deliver responses through `$$BF_Model`, `$$BF_App` and `$$BF_Actions`.
+- Use FileMaker hooks for authoritative server behaviour, not frontend layout structure. After a hook change that affects rendered data, verify through the normal app flow, not only the raw FileMaker output.
+- If you cannot see the FileMaker scripts, write a handoff contract (inputs, outputs, errors); don't invent script steps.
+- Behaviour can live outside the visible hook handlers: inspect hook scripts, helper scripts, custom functions, `asJSON*` fields, relationships, stored JSON and the helper file.
+
+## Sources and guides
+
+Public docs (docs.klai.studio): [hooks overview](https://docs.klai.studio/reference/hooksoverview/), [common hooks](https://docs.klai.studio/reference/hooksoverview/commonoverview), [scoped hooks](https://docs.klai.studio/reference/hooksoverview/hooks), [lifecycle hooks](https://docs.klai.studio/reference/hooksoverview/lifecycle-hooks), [API callback](https://docs.klai.studio/reference/hooksoverview/callback), [well-known files](https://docs.klai.studio/reference/hooksoverview/well-known), [reducing payload size](https://docs.klai.studio/reference/hooksoverview/env_vars), [runUtilityHook](https://docs.klai.studio/reference/actions-processor/actions_overview/runutilityhook), [runOnCompleteHook](https://docs.klai.studio/reference/actions-processor/actions_overview/runoncompletehook), [install the helper file](https://docs.klai.studio/getting-started/ide-quick-tour/setup/install-bf-helper-file), [update the helper file](https://docs.klai.studio/reference/support-and-maintenance/updating-the-helper-file), [error codes](https://docs.klai.studio/reference/bf-error-codes), [password sign-in](https://docs.klai.studio/reference/authentication/basic-auth), [OAuth](https://docs.klai.studio/reference/authentication/oauth), [app model](https://docs.klai.studio/reference/site-settings/app-model), [page data flow](https://docs.klai.studio/getting-started/ide-quick-tour/first-app/page-data-flow).
+
+Klai Studio MCP guides (fetch with `get_guide` and the exact id). Hook path: `assistantPrompt_GUIEditor_actionScripts_v7` (named actions, runUtilityHook), `assistantPrompt_globalActionScripts_v7` (site-wide named actions), `assistantPrompt_editPage_integration_v7` (hook set name, onFormRequest, full schema), `assistantGuide_Document_handling` (uploads), `guide_mcpData` and `guide_pageSchema_v8` (model and app sync), `assistantGuide_fileMaker` (FileMaker hook contract; the first stop for server work). Also: `assistantGuide_mcp_create_app` (creating an app, helper file, hook set), `guide_dataModelsApp_v8` and `guide_dataModelsPage_v8` (data models), `assistantGuide_realtime_messaging` (channels), `guide_pwaApps` and `assistantGuide_IndexedDB` (offline, local storage), `assistantGuide_CreateData` (sample data), `assistantGuide_appPlanning` (multi-step builds), `guide_javascript_v8` (function strings), `assistantGuide_SITE_SCHEMA_REFERENCE` (site schema).

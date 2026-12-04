@@ -24,3 +24,9 @@ Notify only. Never auto-update, and never rewrite skill files during a session.
 - It holds: the skill commit and date, the entry mode, gates A to C, hooks built, hooks tested.
 - Gate A is ticked only when scope and entry mode are written in the record. Gate B needs every hook the run uses to be backed by a loaded pattern file. Gate C needs each hook tested on its own.
 - Never put credentials in the record.
+
+## Friction reports
+
+- While using this skill, call the Klai Studio MCP `report_issue` tool whenever you hit friction, confusion, missing documentation or unexpected behaviour.
+- Each report says what the friction was and why it mattered (what it blocked or slowed). Keep it generic: no credentials, customer data or private names.
+- Reports are a feedback loop for improving the skill, including filling "Not yet documented" gaps.
