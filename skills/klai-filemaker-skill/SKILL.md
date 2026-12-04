@@ -1,6 +1,6 @@
 ---
 name: klai-filemaker-skill
-version: 0.3.3
+version: 0.3.4
 description: Guides Claris ADK / FileMaker developers building a Klai Studio app, either new or from an existing FileMaker file. Use when someone wants to turn FileMaker work into a Klai Studio app.
 ---
 # ADK to Klai: thin router. Load references only when the table below says so.
@@ -13,12 +13,10 @@ Show these, wait for a pick, start no work first.
 Ask: "New app or existing FileMaker file?" Then apply this rule:
 1. **Greenfield with a seed file:** a new app, or an existing file that is lightly populated (structure but little or no production data, no critical scripts in use). Its tables are a starting schema to refine.
 2. **Legacy pipeline:** real production data, active scripts or dependent workflows.
-3. **Unsure:** ask whether anyone relies on the file today.
-4. Don't infer the mode. Record the answer in the run record.
-5. **Account needed:** the user needs a Klai Studio client account. If they do not have one, they can sign up for free at [www.klai.studio](https://www.klai.studio).
+3. **Unsure:** ask whether anyone relies on the file today. Never infer the mode; record the answer in the run record.
+4. **Account needed:** the user needs a Klai Studio client account. If they do not have one, they can sign up for free at [www.klai.studio](https://www.klai.studio).
 ## Report friction
-While using this skill you MUST call the Klai Studio MCP `report_issue` tool whenever you hit friction, confusion, missing documentation or unexpected behaviour.
-Say what the friction was and why it mattered; this feedback loop improves the skill.
+While using this skill you MUST call the Klai Studio MCP `report_issue` tool whenever you hit friction, confusion, missing documentation or unexpected behaviour. Say what the friction was and why it mattered; this feedback loop improves the skill.
 ## Every run (the first two run silently, alongside the first question)
 - **Fetch from main.** Fetch this SKILL.md from `main`; the fetched copy governs the run. Record its commit.
 - **Update check,** once a day, notice only (details in `references/skill-operations.md`): state `~/.klai-skills/klai-filemaker-skill-update.json`; skip if `KLAI_NO_UPDATE_CHECK` is set.
