@@ -1,6 +1,6 @@
 ---
 name: klai-filemaker-skill
-version: 0.3.4
+version: 0.3.5
 description: Guides Claris ADK / FileMaker developers building a Klai Studio app, either new or from an existing FileMaker file. Use when someone wants to turn FileMaker work into a Klai Studio app.
 ---
 # ADK to Klai: thin router. Load references only when the table below says so.
