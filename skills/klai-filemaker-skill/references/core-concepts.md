@@ -12,6 +12,17 @@ How a request travels from the Klai Studio front end to FileMaker and what comes
 - The client never calls a per-hook FileMaker script by name. Every hook goes to one dispatcher script; the helper file then routes to the script for that hook and hook set. The server adds the verified user and request context first, so identity comes from the server, not the client payload.
 - Page load order: `onFormRequest` (server, only when enabled on the page) runs first; its returned actions are queued before `onFormLoad` (client), which runs after the page load applies those result actions.
 
+### Trace a multi-file route
+
+Klai Studio sends the server hook through the FileMaker Data API to the environment's Helper file. The Helper's transmitter can route different apps to receivers in different external FileMaker data sources. The receiver dispatches to the common or scoped hook handler. That handler can use existing FileMaker relationships or script calls to reach the file that owns the business records. The hook result returns to Klai Studio.
+
+1. Confirm the Klai Studio environment and its configured Helper file. Identify the page's scoped hook set, the environment's common hook set, and any applicable `options.hookSetName` override.
+2. In the Helper's transmitter, find the branch for the app you are wiring. Follow the `Perform Script` step to its external data source and receiver script. Confirm that the data source resolves to the intended FileMaker file.
+3. In the receiver, follow the applicable common or scoped dispatch to the handler. If it reaches another file, identify that file and which file owns the data. Confirm the request values the handler expects and the model or actions it returns.
+4. Ask the user for any missing routing details before wiring the page. In Development, verify a read-only hook request through the preview and inspect the Helper's request and response before testing any writes.
+
+For example, a billing page sends `runUtilityHook` with `options.type` set to `load` and uses the `invoices` scoped hook set. The Helper's branch for that app calls the receiver in an external data source named `InvoiceDemo`. The receiver dispatches to `invoices/onUtility`, which loads authorized invoice rows and sets the returned model. These are example names. Confirm the actual route in the target environment.
+
 ## runUtilityHook
 
 | Key | Role |

@@ -1,6 +1,6 @@
 ---
 name: klai-filemaker-skill
-version: 0.3.5
+version: 0.3.6
 description: Guides Claris ADK / FileMaker developers building a Klai Studio app, either new or from an existing FileMaker file. Use when someone wants to turn FileMaker work into a Klai Studio app.
 ---
 # ADK to Klai: thin router. Load references only when the table below says so.
@@ -22,14 +22,14 @@ While using this skill you MUST call the Klai Studio MCP `report_issue` tool whe
 - **Update check,** once a day, notice only (details in `references/skill-operations.md`): state `~/.klai-skills/klai-filemaker-skill-update.json`; skip if `KLAI_NO_UPDATE_CHECK` is set.
 - **Record.** Copy `assets/record-template.md` to `adk-runs/<slug>/RECORD.md`; tick boxes as you go.
 ## Must read before building
-Before any build step (table, field or hook script), read `references/core-concepts.md`. Where a reference says "Not yet documented", say so; don't guess.
+Before any build step (table, field or hook script), read `references/core-concepts.md`. Before wiring a page to FileMaker, use its routing checklist to trace the Helper, receiver and hook handler. For initial integration or a new hook set, follow `references/setup.md`. Where a reference says "Not yet documented", say so; don't guess.
 ## Gates
 A = scope and entry mode agreed. B = every hook backed by a loaded pattern file, core-concepts loaded. C = each hook tested on its own.
 ## References (read on demand only)
 | Reference | Read when |
 |---|---|
 | references/core-concepts.md | **MUST READ before building** (Gate B); how hooks reach FileMaker; sources |
-| references/setup.md | Greenfield setup: helper file, credentials, hook sets, `/api` test (menu option 1) |
+| references/setup.md | Installing the Helper integration, copying custom functions and the script folder, or generating an additional hook set |
 | references/data-modeling.md | Designing tables, selectors or JSON fields |
 | references/hook-patterns.md | Planning or building any hook (Gate B); all 23 hook types |
 | references/data-access-patterns.md | Reading or writing data, privileges, guards |

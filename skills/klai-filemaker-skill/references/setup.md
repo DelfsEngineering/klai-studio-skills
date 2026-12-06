@@ -6,7 +6,10 @@ Connect a FileMaker solution to a Klai Studio environment, in the order the gett
 
 1. **Get the helper file.** Download it from Klai Studio (Help > Downloads), open it with the default admin account, and change that account's password before hosting.
 2. **Host and check it.** Upload it to your FileMaker Server (File > Sharing > Upload to Host), then run Test Connection in Klai Studio's servers tab. You should see the hosted files. An "Insufficient privileges" warning is safe to ignore when the server hides files you have no login for.
-3. **Install the integration.** Paste the helper's custom functions into the business file (there is no Paste button; use Cmd/Ctrl-V), then add the generated integration folder to the business file. Both come from the helper file's Integration tab.
+3. **Install the integration in the business file that receives Klai hooks.** Open the hosted Helper in FileMaker Pro and go to its **Integration** tab.
+   - Under **Step 1**, use the Helper's copy button to put the custom functions on the clipboard. In the business file, open **File > Manage > Custom Functions** and paste with **Cmd+V** on macOS or **Ctrl+V** on Windows. Copy the set supplied by the Helper, including the action-building functions used by the generated scripts.
+   - Under **Step 2**, follow the Helper's prompts to generate the complete integration scaffold. This copies a script folder to the clipboard. Open **Script Workspace** in the business file and paste the entire generated folder, preserving its hierarchy. Verify that the functions are present and that the generated receiver and dispatch scripts are in the folder.
+   - Use FileMaker Pro for these clipboard steps. An agent with FileMaker Pro UI access can perform them there. Otherwise, ask the operator to do the copy and paste, then use Claris ADK to inspect the installed custom functions and scripts.
 
 ## Password
 
@@ -22,7 +25,7 @@ Connect a FileMaker solution to a Klai Studio environment, in the order the gett
 
 ## Page wiring
 
-- Create a scoped hook set from the helper file's Integration tab, with a short name for the page workflow.
+- For each additional page workflow that needs its own hooks, generate a scoped hook set in the Helper's **Integration** tab. Paste the generated scripts and folder into the BetterForms hook area inside the existing integration folder in the receiving business file. Use a short name for the workflow.
 - The page's `hookSetName` matches that folder; "Enable onFormRequest Hook" is on for pages that load data.
 - Keep the dispatching hooks thin: `onFormRequest` loads the model, `onUtility` branches on `options.type`, and a helper script does the work.
 - Base tables: the selector table and layout for the universal CRUD (data-modeling.md), an `asJSON` calculation on each target table, and the helper file's Users table and layout (with an `oauthId` field if you use OAuth login). Any further base tables: Not yet documented.
