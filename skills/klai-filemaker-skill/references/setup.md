@@ -11,17 +11,17 @@ Connect a FileMaker solution to a Klai Studio environment, in the order the gett
    - Under **Step 2**, follow the Helper's prompts to generate the complete integration scaffold. This copies a script folder to the clipboard. Open **Script Workspace** in the business file and paste the entire generated folder, preserving its hierarchy. Verify that the functions are present and that the generated receiver and dispatch scripts are in the folder.
    - Use FileMaker Pro for these clipboard steps. An agent with FileMaker Pro UI access can perform them there. Otherwise, ask the operator to do the copy and paste, then use Claris ADK to inspect the installed custom functions and scripts.
 
-## Password
+## Configuration
 
-4. **Create the Klai user in the helper file.** In File > Manage > Security, create the Klai user with a new secure password, the Data Entry Only privilege set, and the XML and Data API extended privileges.
-5. **Create the same user in the business file.** Same name, same password, same permissions. Every file Klai touches needs the same credentials.
-6. **Enter the credentials in Klai Studio.** Edit the environment and enter the helper file name, plus that username and password. A person types credentials; never put them in files, the run record or chat.
+4. **Confirm the Helper's integration account.** In File > Manage > Security, identify and reuse the account the Helper already uses. An older Helper may use `BetterForms`. For a new Helper, the developer can create a dedicated account such as `Klai Studio` and use that same name throughout the setup.
+5. **Configure the matching account in the business file.** In File > Manage > Security, have the developer create or verify an account with the same name and password as the Helper's FileMaker-native integration account. Assign a privilege set that grants only the record, layout, and script access needed in that file. Use the extended privilege for the configured gateway where required, `fmrest` for Data API or `fmxml` for XML. Claris ADK can prepare and verify the file's privilege set.
+6. **Save the Helper login in Klai Studio.** After creating the Development app, open the environment's Credentials tab and enter the Helper file name and its integration login. The developer enters credentials directly in FileMaker Pro and Klai Studio. Keep passwords out of scripts, the run record, and chat.
 
 ## After
 
 7. **Set the common hook set.** Set the Common hookSet name under environment > settings > general, matching the common hook set you created.
 8. **Configure the transmitter.** Set your URLs in the helper's Transmitter script (`Hooks - Developer - Transmitter- CONFIGURE HERE`).
-9. **Test.** Open `/api` on your preview domain. A successful response confirms the integration.
+9. **Test.** Run Klai Studio System Diagnostics for the Development environment. Then make a read-only request from the preview through the Helper and verify that the expected data comes from the intended business file.
 
 ## Page wiring
 

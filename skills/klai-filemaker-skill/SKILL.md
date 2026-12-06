@@ -1,6 +1,6 @@
 ---
 name: klai-filemaker-skill
-version: 0.3.6
+version: 0.3.7
 description: Guides Claris ADK / FileMaker developers building a Klai Studio app, either new or from an existing FileMaker file. Use when someone wants to turn FileMaker work into a Klai Studio app.
 ---
 # ADK to Klai: thin router. Load references only when the table below says so.
@@ -29,7 +29,7 @@ A = scope and entry mode agreed. B = every hook backed by a loaded pattern file,
 | Reference | Read when |
 |---|---|
 | references/core-concepts.md | **MUST READ before building** (Gate B); how hooks reach FileMaker; sources |
-| references/setup.md | Installing the Helper integration, copying custom functions and the script folder, or generating an additional hook set |
+| references/setup.md | Configuring the Helper and business file accounts, installing the integration, or generating an additional hook set |
 | references/data-modeling.md | Designing tables, selectors or JSON fields |
 | references/hook-patterns.md | Planning or building any hook (Gate B); all 23 hook types |
 | references/data-access-patterns.md | Reading or writing data, privileges, guards |
