@@ -2,9 +2,9 @@
 
 **Skill:** `klai-filemaker-skill`
 
-Guides Claris ADK / FileMaker developers building a Klai Studio app, either new or from an existing FileMaker file.
+Guides agents building native Klai Studio pages for browser-only prototypes, new FileMaker integrations, and existing FileMaker solutions.
 
-**Status:** Draft (v0.3.5)
+**Status:** Draft (v0.3.8)
 
 **Entry point:** [SKILL.md](SKILL.md)
 
@@ -18,8 +18,8 @@ Point your agent's skills directory at this repository's `skills/` folder, or co
 
 An invoices page for a lightly populated FileMaker file.
 
-1. Start the skill. It checks for updates and fetches `SKILL.md` from main in the background, then asks: "New app or existing FileMaker file?"
-2. Answer: existing, with a few tables and no live data. That is Greenfield with a seed file; the tables are a starting schema to refine.
+1. Start with the existing seed file. The skill fetches `SKILL.md` from main and checks for updates.
+2. Choose Greenfield. The lightly populated file provides a starting schema to refine.
 3. Copy `assets/record-template.md` to `adk-runs/invoices/RECORD.md`. Record the skill commit, the date and the entry mode.
 4. Gate A: write the scope (one invoices page) in the record and tick it.
 5. Read `references/core-concepts.md` (the must-read), then `data-modeling.md`.

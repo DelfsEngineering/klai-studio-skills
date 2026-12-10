@@ -1,29 +1,36 @@
 ---
 name: klai-filemaker-skill
-version: 0.3.7
-description: Guides Claris ADK / FileMaker developers building a Klai Studio app, either new or from an existing FileMaker file. Use when someone wants to turn FileMaker work into a Klai Studio app.
+description: Build a Klai Studio app as a browser-only prototype, with a new FileMaker integration, or from an existing FileMaker solution. Covers native Klai pages, shared browser state, and FileMaker hooks when the app needs them.
+metadata:
+  version: "0.3.8"
 ---
-# ADK to Klai: thin router. Load references only when the table below says so.
+# Build a Klai Studio app
 ## No argument? Show this menu
-Show these, wait for a pick, start no work first.
-1. **Greenfield setup** (new app or lightly populated file): load `app-scenarios`, `setup` (full setup sequence, before the first hook), `core-concepts`, `data-modeling`, `hook-patterns`.
-2. **Legacy port** (existing file, live data or scripts): load `app-scenarios`, `core-concepts`, `data-access-patterns`, `data-modeling` (the slice), `hook-patterns`.
-3. **Reference lookup:** the user picks a topic from the table; load only that file.
-## Start here: ask first
-Ask: "New app or existing FileMaker file?" Then apply this rule:
-1. **Greenfield with a seed file:** a new app, or an existing file that is lightly populated (structure but little or no production data, no critical scripts in use). Its tables are a starting schema to refine.
-2. **Legacy pipeline:** real production data, active scripts or dependent workflows.
-3. **Unsure:** ask whether anyone relies on the file today. Never infer the mode; record the answer in the run record.
-4. **Account needed:** the user needs a Klai Studio client account. If they do not have one, they can sign up for free at [www.klai.studio](https://www.klai.studio).
+
+Use the menu when the request leaves the goal open.
+
+1. **Browser-only prototype** with sample data and interactions. Read `references/app-scenarios.md`.
+2. **Greenfield with FileMaker** for a new or lightly populated file. Read `references/app-scenarios.md`, then follow the integration references before adding the first hook.
+3. **Legacy port** for a FileMaker file with live data, scripts, or dependent workflows. Read `references/app-scenarios.md` and the references for the selected slice.
+4. **Reference lookup.** Use the table below.
+
+## Choose the mode from the brief
+- For a browser-only app or an explicit no-backend demo, use the browser-only workflow. Start with the selected Klai template, native pages, and fictional data.
+- For a new FileMaker integration or a lightly populated file, use greenfield. Treat any seed tables as a starting schema.
+- For a FileMaker file that people rely on, use the legacy workflow. If the data source or usage is unclear, ask whether there is an existing FileMaker file and who relies on it before wiring anything.
+- The user needs a [Klai Studio account](https://www.klai.studio) to create or edit a Studio app.
+
 ## Report friction
 While using this skill you MUST call the Klai Studio MCP `report_issue` tool whenever you hit friction, confusion, missing documentation or unexpected behaviour. Say what the friction was and why it mattered; this feedback loop improves the skill.
-## Every run (the first two run silently, alongside the first question)
+## At the start of a run
 - **Fetch from main.** Fetch this SKILL.md from `main`; the fetched copy governs the run. Record its commit.
 - **Update check,** once a day, notice only (details in `references/skill-operations.md`): state `~/.klai-skills/klai-filemaker-skill-update.json`; skip if `KLAI_NO_UPDATE_CHECK` is set.
-- **Record.** Copy `assets/record-template.md` to `adk-runs/<slug>/RECORD.md`; tick boxes as you go.
-## Must read before building
-Before any build step (table, field or hook script), read `references/core-concepts.md`. Before wiring a page to FileMaker, use its routing checklist to trace the Helper, receiver and hook handler. For initial integration or a new hook set, follow `references/setup.md`. Where a reference says "Not yet documented", say so; don't guess.
-## Gates
+- **FileMaker work.** Copy `assets/record-template.md` to `adk-runs/<slug>/RECORD.md`; tick boxes as you go.
+## Before building
+Read `references/app-scenarios.md` and map distinct top-level workflows to native Klai pages and routes before starting the first screen. Use the same page plan for a browser-only demo and for an app that will gain FileMaker hooks later.
+
+For FileMaker work, read `references/core-concepts.md` before designing tables, fields, or hooks. Use its routing checklist to trace the Helper, receiver, and handler before wiring a page. Follow `references/setup.md` before the initial integration or a new hook set. Surface any gaps marked “Not yet documented.”
+## FileMaker gates
 A = scope and entry mode agreed. B = every hook backed by a loaded pattern file, core-concepts loaded. C = each hook tested on its own.
 ## References (read on demand only)
 | Reference | Read when |
@@ -33,7 +40,7 @@ A = scope and entry mode agreed. B = every hook backed by a loaded pattern file,
 | references/data-modeling.md | Designing tables, selectors or JSON fields |
 | references/hook-patterns.md | Planning or building any hook (Gate B); all 23 hook types |
 | references/data-access-patterns.md | Reading or writing data, privileges, guards |
-| references/app-scenarios.md | Choosing Greenfield or Legacy, scoping |
+| references/app-scenarios.md | Choosing a build mode, planning pages and routes, or persisting browser-only demo state |
 | references/reference-artifacts.md | Need a template, signature or example |
 | references/server-behaviour.md | Request context, queues, cache, long jobs |
 | references/skill-operations.md | Fetch-from-main, update check, run record, friction reports |
