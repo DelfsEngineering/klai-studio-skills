@@ -49,6 +49,31 @@ End If
 
 - User identity comes from the server-injected verified user, not from the client payload. `/api*` does not authenticate the HTTP caller, so add your own checks there.
 
+## Ownership techniques
+
+The short-circuit above refuses a page on `onFormRequest`. These techniques cover the rest of a hook's reads and writes. They are generic: use placeholders, not one table or one page. Typical patterns, not mandates.
+
+- **Check on every access.** Repeat the ownership check on each read, save, delete and related-row load. A successful page load does not authorise a later write.
+- **Look up, then compare.** Treat ids from the model, query, or `options` as untrusted. Load the record by that id, read the owner from the stored record, then compare with the owner resolved from `$$BF_User`. Do not trust an owner id the client sent.
+- **Scope the query.** When listing or fetching children, put the owner (or organisation) key in the WHERE clause as well as the parent key. `GetColumnAsArray2Fields` is the two-condition form of that read.
+- **Stamp owner on create.** Set the owner from the verified user on create. Do not copy an owner field from the client object.
+- **Do not let a save change owner.** Strip owner fields from the object passed to CRUD unless changing owner is an explicit, authorised operation with its own check.
+- **Check related records.** If the write touches a child, also confirm the caller owns the parent. Owning one row does not grant the related set.
+- **Privilege is not ownership.** A plan or privilege flag does not prove the caller owns the row. Check both when both apply.
+- **No user, no owned data.** If the hook can run with no signed-in user, refuse owned records rather than returning them.
+- **`/api*` and other server-only entry points.** The HTTP caller is not the signed-in app user. Authenticate that caller in the hook, then apply the same ownership rules before returning or changing data.
+- **Return only owned rows.** After a list or detail read, drop rows the caller does not own before writing `$$BF_Model` or `$$BF_App`. Do not put another owner's record on the model and hide it in the UI.
+
+```txt
+Set Variable [ $id ; <id from query, model or options> ]
+Set Variable [ $callerOwner ; <owner for $$BF_User> ]
+Set Variable [ $recordOwner ; <owner stored on the record $id> ]
+If [ IsEmpty ( $callerOwner ) or $callerOwner ≠ $recordOwner ]
+  Set Variable [ $$BF_Actions ; BF_SetAction_showModal ( "error" ; "You do not own this record" ) ]
+  Exit Script
+End If
+```
+
 ## Guard loop with errors as browser actions
 
 - Wrap hook work in a single-pass `Loop` / `Exit Loop If`. A failed check queues a modal or alert on `$$BF_Actions` and exits. Check subscript results the same way.
