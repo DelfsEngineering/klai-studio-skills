@@ -19,7 +19,7 @@ Ask: "New app or existing FileMaker file?" Then apply this rule:
 While using this skill you MUST call the Klai Studio MCP `report_issue` tool whenever you hit friction, confusion, missing documentation or unexpected behaviour. Say what the friction was and why it mattered; this feedback loop improves the skill.
 ## Every run (the first two run silently, alongside the first question)
 - **Fetch from main.** Fetch this SKILL.md from `main`; the fetched copy governs the run. Record its commit.
-- **Update check,** once a day, notice only (details in `references/skill-operations.md`): state `~/.klai-skills/klai-filemaker-skill-update.json`; skip if `KLAI_NO_UPDATE_CHECK` is set.
+- **Update check,** once a day, notice only (details in `references/skill-operations.md`): state `~/.klai-skills/klai-filemaker-skill-update.json`; skip if `KLAI_NO_UPDATE_CHECK` is set. When that check finds a newer version, mention it once and ask whether to update later. Do not update in that same turn. Update only later, after the user asks in their own words.
 - **Record.** Copy `assets/record-template.md` to `adk-runs/<slug>/RECORD.md`; tick boxes as you go.
 ## Must read before building
 Before any build step (table, field or hook script), read `references/core-concepts.md`. Before wiring a page to FileMaker, use its routing checklist to trace the Helper, receiver and hook handler. For initial integration or a new hook set, follow `references/setup.md`. Where a reference says "Not yet documented", say so; don't guess.
