@@ -30,3 +30,4 @@ Notify only. Never auto-update, and never rewrite skill files during a session.
 - While using this skill, call the Klai Studio MCP `report_issue` tool whenever you hit friction, confusion, missing documentation or unexpected behaviour.
 - Each report says what the friction was and why it mattered (what it blocked or slowed). Keep it generic: no credentials, customer data or private names.
 - Reports are a feedback loop for improving the skill, including filling "Not yet documented" gaps.
+- A documentation gap is reported the same way: say what is missing and where it was needed. These reports are the record of known gaps used to improve the skill.
