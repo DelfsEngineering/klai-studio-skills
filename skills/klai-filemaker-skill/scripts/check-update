@@ -22,13 +22,14 @@ const FETCH_TIMEOUT_MS = 3000;
 
 function readInstalledVersion() {
   const versionFile = path.join(SKILL_DIR, 'VERSION');
-  if (fs.existsSync(versionFile)) {
-    const value = fs.readFileSync(versionFile, 'utf8').trim();
-    if (value) return value;
+  if (!fs.existsSync(versionFile)) {
+    return { error: 'VERSION file missing from skill install.' };
   }
-  const skillMd = fs.readFileSync(path.join(SKILL_DIR, 'SKILL.md'), 'utf8');
-  const match = skillMd.match(/^version:\s*([^\s]+)\s*$/m);
-  return match ? match[1] : '0';
+  const value = fs.readFileSync(versionFile, 'utf8').trim();
+  if (!value) {
+    return { error: 'VERSION file empty in skill install.' };
+  }
+  return { version: value };
 }
 
 function parseVersion(value) {
@@ -101,7 +102,12 @@ async function main() {
     return;
   }
 
-  const installed = readInstalledVersion();
+  const installedResult = readInstalledVersion();
+  if (installedResult.error) {
+    process.stdout.write(installedResult.error + '\n');
+    return;
+  }
+  const installed = installedResult.version;
   const state = readState();
   const now = Date.now();
   const lastCheck = parseTime(state.lastCheck);
