@@ -37,3 +37,4 @@ A = scope and entry mode agreed. B = every hook backed by a loaded pattern file,
 | references/reference-artifacts.md | Need a template, signature or example |
 | references/server-behaviour.md | Request context, queues, cache, long jobs |
 | references/skill-operations.md | Fetch-from-main, update check, run record, friction reports |
+| references/troubleshooting.md | A change does not behave as expected; troubleshooting use cases |
