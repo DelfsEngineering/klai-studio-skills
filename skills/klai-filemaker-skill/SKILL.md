@@ -1,8 +1,8 @@
 ---
 name: klai-filemaker-skill
 metadata:
-  version: "0.4.6"
-description: Build, audit, or maintain Klai Studio integrations with FileMaker. Trace Helper routes, design hooks and business APIs, and verify reads, writes and browser responses.
+  version: "0.4.8"
+description: Set up a Klai Studio app in FileMaker, add hooks, audit or troubleshoot Helper routing, and verify browser and API results. Use for new and existing integrations, including apps sharing a business file.
 ---
 
 # Klai Studio with FileMaker
@@ -15,14 +15,25 @@ Use fictional examples written from scratch. Keep private names, credentials, so
 
 When available, use [Claris ADK skills](https://help.claris.com/en/agentic-development-kit-help/content/skills.html) for FileMaker tooling, engine behavior and project standards. Apply those standards to new internal scripts. Preserve the [Klai routing and response contracts](references/hook-patterns.md). Klai works without ADK. Only scaffold an ADK Web Viewer app for a requested embedded interface.
 
-| Task | Start here |
-| --- | --- |
-| New app or lightly populated seed file | [App scenarios](references/app-scenarios.md) and [setup](references/setup.md) |
-| Connect an existing FileMaker workflow | [App scenarios](references/app-scenarios.md) and [data access](references/data-access-patterns.md) |
-| Audit, repair, or maintain an integration or the skill | [Troubleshooting](references/troubleshooting.md), [evidence and provenance](references/skill-operations.md#evidence-and-feedback), and the affected route |
-| Reference lookup | Read the relevant reference directly |
+## Commands
 
-Ask whether people rely on an existing file's data or scripts only when that changes the build approach. For an audit, use the requested file and scope.
+Use the named workflow when requested, for example `$klai-filemaker-skill setup`. Infer the same workflow from ordinary language. Honor the requested scope, including plan-only requests.
+
+| Command | Workflow |
+| --- | --- |
+| `setup` | Connect an app to FileMaker. Start with [Setup](#setup) and finish with verification. |
+| `add-hooks` | Extend an existing app. Check the [page or workflow](references/setup.md#add-a-page-or-workflow) and [resolve the handler](references/hook-patterns.md#resolve-the-handler). Reuse its common set. |
+| `audit` | Review the requested integration or skill read-only. Report prioritized findings, [evidence and gaps](references/skill-operations.md#evidence-and-feedback), and proposed fixes. |
+| `troubleshoot` | [Trace a failure](references/troubleshooting.md) to the first failing step. If a repair is requested, verify the original caller after the change. |
+| `verify` | Check [scaffold and requests](references/setup.md#verify-two-outcomes) separately. Report pass, fail or untested for each. Keep configuration unchanged. |
+
+For a reference question, read the relevant guide directly.
+
+## Setup
+
+Identify the Development app, Helper, business file and first page. Follow [setup by file, app and page](references/setup.md), including [optional Genie support](references/setup.md#optional-genie-workflow) when requested. Use [app scenarios](references/app-scenarios.md) to distinguish a new file from an existing workflow.
+
+For the app’s first connection, use the deployed Helper’s complete scaffold even when the file serves other apps. Never write a substitute receiver for a demo. Check the installed scripts against the generator and test both a scoped action and a supported common request.
 
 ## Build and verify
 
