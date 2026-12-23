@@ -1,90 +1,53 @@
 # Core concepts
 
-How a request travels from the Klai Studio front end to FileMaker and what comes back. Read this before any build step.
+## Trace the request
 
-## Hook path: front end to FileMaker
+A Klai server hook goes through the environment's configured gateway to the Helper. The Helper transmitter can send it to a receiver in an external FileMaker data source. The business receiver initializes request globals, routes the hook and serializes its outputs. The handler can call an API in the file that owns the records. Data API is one transport. Check whether the environment uses Data API, XML, or a different configured gateway.
 
-- `runUtilityHook` is a browser-side action, not a FileMaker hook. The browser packages a payload; the server-side `onUtility` script in the page's hook set runs in FileMaker.
-- FileMaker can return `model`, `app`, `actions`, and `pages` / `form` updates. Returned actions are inserted back into the active action thread.
-- Two meanings of "hook". **Server hooks**: Klai calls your FileMaker script. **Lifecycle hooks** (`onAppLoad`, `onFormLoad`): client-side named actions that call FileMaker only if one of their actions is `runUtilityHook`. Component lifecycle names (`onBeforeMount`, `onMount`, `onUpdated`, `onBeforeDestroy`, `onDestroyed`) are events, not FileMaker hooks.
-- Script, form, user and authentication calls have a 20-second client timeout before Klai treats the hook as failed (user create: 30 s). Since base code v2.1 an HTTP 408 timeout is a warning only.
-- Common hook sets hold app-wide hooks (login, registration, auth notices, API callback). Scoped hook sets hold page hooks (`onUtility`, `onFormRequest`). `onTabChange` and `onComplete` are deprecated wizard hooks.
-- The client never calls a per-hook FileMaker script by name. Every hook goes to one dispatcher script; the helper file then routes to the script for that hook and hook set. The server adds the verified user and request context first, so identity comes from the server, not the client payload.
-- Page load order: `onFormRequest` (server, only when enabled on the page) runs first; its returned actions are queued before `onFormLoad` (client), which runs after the page load applies those result actions.
+1. Record the environment, gateway, Helper file and version, page hook set and common hook set. Check any `options.hookSetName` override.
+2. Follow the transmitter’s actual script call and external source to the receiver. Check which common or scoped route wins, the exact wire hook name and any global before or after scripts. Use the [routing checks](hook-patterns.md#resolve-the-handler) to identify the target.
+3. Follow the handler's named API calls to the file that owns the records. Read the code that builds the result and the caller that consumes it. Include custom functions, relationships, calculated JSON and stored JSON where they affect that contract.
+4. Verify a known read through the normal Development preview when testing is in scope. Inspect the request and response with sensitive values redacted.
 
-### Trace a multi-file route
+See the [public hook overview](https://docs.klai.studio/reference/hooksoverview/) and [setup](setup.md).
 
-Klai Studio sends the server hook through the FileMaker Data API to the environment's Helper file. The Helper's transmitter can route different apps to receivers in different external FileMaker data sources. The receiver dispatches to the common or scoped hook handler. That handler can use existing FileMaker relationships or script calls to reach the file that owns the business records. The hook result returns to Klai Studio.
+## Browser actions and server hooks
 
-1. Confirm the Klai Studio environment and its configured Helper file. Identify the page's scoped hook set, the environment's common hook set, and any applicable `options.hookSetName` override.
-2. In the Helper's transmitter, find the branch for the app you are wiring. Follow the `Perform Script` step to its external data source and receiver script. Confirm that the data source resolves to the intended FileMaker file.
-3. In the receiver, follow the applicable common or scoped dispatch to the handler. If it reaches another file, identify that file and which file owns the data. Confirm the request values the handler expects and the model or actions it returns.
-4. Ask the user for any missing routing details before wiring the page. In Development, verify a read-only hook request through the preview and inspect the Helper's request and response before testing any writes.
+`runUtilityHook` is a browser action. It calls the scoped `onUtility` server handler. A rental page might send `{ "action": "runUtilityHook", "options": { "type": "reserveBoat" } }`.
 
-For example, a billing page sends `runUtilityHook` with `options.type` set to `load` and uses the `invoices` scoped hook set. The Helper's branch for that app calls the receiver in an external data source named `InvoiceDemo`. The receiver dispatches to `invoices/onUtility`, which loads authorized invoice rows and sets the returned model. These are example names. Confirm the actual route in the target environment.
+| Setting | Use |
+| --- | --- |
+| `options.type` | The branch key defined by the handler. Read `data.hookPackage.options.type` in `$$BF_Payload`. Verify any shortcut against the receiver’s initialization. |
+| `options.hookSetName` | Override the page hook set when supported by the Helper. Verify site-wide actions route to the intended set. |
+| `options.model` or `options.modelFilterKeys` | Send a substitute model or selected keys. The current action guide documents an empty filter as sending no model data. Minimize payloads and verify merge behavior for the active runtime. |
+| `options.query` | Override the outgoing query when needed. The default is the current page query. |
+| `function` | Prepare the action in JavaScript before it runs. |
+| `nonBlocking` | Lets later actions proceed while the request finishes. Its response and failure still need an explicit handling policy. |
 
-## runUtilityHook
+Page `$.form.hookSetName` selects the scoped route. A folder name helps navigate the scripts. The configured dispatch establishes what runs. Confirm the integration toggle path with a page schema read before editing it. The current integration guide shows `$.form.onRequest.enabled` for `onFormRequest`. Keep `$.form.sendFullSchema` off unless the handler needs the schema. A public `requestHook` cache option has a separate purpose.
 
-| Key | Role |
-|---|---|
-| `action` | Must be `"runUtilityHook"` |
-| `options` | Copied into the `hookPackage` FileMaker receives |
-| `options.type` | Conventional branch key (any name works) |
-| `options.hookSetName` | Optional override of the page's hook set; needed for site-wide named actions. Needs helper file above 0.1.2 |
-| `options.model` | Optional custom outgoing model; replaces the page model for this call |
-| `options.modelFilterKeys` | Optional list of model keys to keep (Lodash `pick`) |
-| `options.query` | Optional query override; default is the current page query |
-| `function` | Optional JavaScript run just before the action, often used to set `options.*` |
-| `nonBlocking` | If `true`, later steps do not wait for this step. The utility call itself still finishes first |
+When enabled, `onFormRequest` can return model updates and actions before `onFormLoad` runs. Browser actions such as `onAppLoad`, `onFormLoad` and `onDeployPost` call FileMaker only when they explicitly use a server action. Named actions can live on the page or the app. Verify the lookup behavior when both define the same name.
 
-- Basic call: `{ "action": "runUtilityHook", "options": { "type": "save" } }`.
-- Sent by default: the page model plus every `options.*` value. Without "Send full schema in utility hooks", the client trims page and schema structures and keeps a light `form` object with `hookSetName`. Turn full schema on only if the script needs page or schema context.
-- Per the action-scripts guide, `modelFilterKeys: []` sends no model data.
-- Typical calls: save with `modelFilterKeys: ["invoice", "lineItems"]`; load with `"function": "action.options.recordId = model.selectedId"` and `"type": "load"`; custom operations such as `"type": "calculateTotal"`. `function` runs before the action and sees `action`, `model` and `app`.
-- `requestHook` in public docs means "don't reuse the cached form-definition shortcut". It is not `onFormRequest`; don't treat them as the same switch.
-- Using `options.model` or `modelFilterKeys` marks the request for merge behaviour on return.
-- Named actions live on the page (`$.form.namedActions`) or site-wide (`$.content.namedActions`). Page level is checked first, then site-wide.
-- `runOnCompleteHook` runs the completion flow and waits. On wizard pages the deprecated server hook is `onComplete`. If `wizardOnComplete_actions` is set, those client actions run instead; call a utility hook yourself for server work.
+[Utility action](https://docs.klai.studio/reference/actions-processor/actions_overview/runutilityhook) · [Lifecycle hooks](https://docs.klai.studio/reference/hooksoverview/lifecycle-hooks)
 
-## Hook set name
+## Request and response globals
 
-- `$.form.hookSetName` (the Scoped Hook Set Name on the page Integration tab) is a string naming the FileMaker script folder that holds `onUtility` and, when enabled, `onFormRequest`. `"none"` means no scoped hooks.
-- Use a short name for the page workflow, such as `invoices`. Common hook sets use a short app-oriented name.
-- Names must stay in sync. If you rename the set in Klai, rename the FileMaker folder and update any `options.hookSetName` overrides. A mismatch means `runUtilityHook` has nowhere to land.
-- "Enable onFormRequest Hook" on the Integration tab turns on the server hook that runs before each page load so FileMaker can fill the model. Turn it on for pages whose data comes from FileMaker.
-- `$.form.sendFullSchema` is the full-schema switch. Leave it off by default.
-- The integration guide maps the onFormRequest switch to `$.form.onRequest.enabled` and tells you to confirm that path with a schema read before editing it.
+| Global | Role |
+| --- | --- |
+| `$$BF_User` | Trace the receiver assignment to the gateway’s verified identity. Signup can supply a prospective user. Fail a protected operation if the actor cannot be resolved. |
+| `$$BF_Model` | Page model, often merged on return. Write only intended keys, and verify what the client replaces or clears. |
+| `$$BF_App` | Outbound app model. For `appSync` keys, update and cache the app value. The app value wins if both are returned. |
+| `$$BF_State` | Request and response state. Set `state.modelUpdateMode` to `replace` when a supported caller needs a full replacement. |
+| `$$BF_Actions` | Outbound JSON action array. Use the Helper's installed builders with verified signatures and assign each returned array. |
+| `$$BF_Payload` | Framework envelope. Read inputs from it and write only output paths the receiver and caller explicitly support. |
+| `$$BF_Query`, `$$BF_Form`, `$$BF_Pages` | Request context. Verify which values are initialized and returned. Reduced payloads can omit schema. |
 
-## Hook and model variables back into FileMaker
+Trace every returned key from request initialization through the last writer. A receiver can overlay `data.model` from `$$BF_Model` after the handler edits the payload directly. Use the source that survives serialization. Initialize per-request outputs, especially action arrays and success flags, so a previous request cannot supply the result. A wrapper can `Exit Script [ 1 ]` with an error in the returned envelope. See [hook patterns](hook-patterns.md) and [reference examples](reference-artifacts.md).
 
-| Variable | Direction | Role |
-|---|---|---|
-| `$$BF_Model` | In and out | Page data model. Read it; write keys back with `JSONSetElement`. Merged into the client model by default |
-| `$$BF_App` | Out only | Keys are merged into the app model. The live app model is not readable here |
-| `$$BF_State` | In and out | Browser state. Set `state.modelUpdateMode` here |
-| `$$BF_Payload` | In | Whole incoming payload including `hookPackage`. Mostly overwritten at the end, so don't rely on edits |
-| `$$BF_Actions` | Out | JSON array of browser actions, queued and run in order |
-| `$$BF_User` | In | Authenticated user object |
-| `$$BF_Query` | In | URL query parameters |
-| `$$BF_Cookie` | In | Browser cookies (helper above v1.2) |
-| `$$BF_Form` | In | Current page schema; may be missing with reduced payload |
+## First-party references
 
-- Read the call type: `JSONGetElement ( $$BF_Payload ; "data.hookPackage.options.type" )`. Other options sit under the same path.
-- Prefer changing `$$BF_Model` key by key over replacing it, so client-only keys survive.
-- Merge is the default (`Object.assign`). To replace the whole model, set `state.modelUpdateMode` to `"replace"`. To clear a key under merge, return it as `null`, `""` or `[]`; an omitted key stays as it is.
-- Sync with app (`modelCaches[].appSync: true`): `model.key` and `app.key` hold one value. Write it to `$$BF_App`. If both are returned, `$$BF_App` wins. Cache it on the app only, never also in page-level storage.
-- Queue UI work with `$$BF_Actions`. The helper's `BF_SetAction...` functions each read the current array, append one action and return it; set `$$BF_Actions` to the return value after each call. Never merge with `List()`. Function names vary by helper file (some have a `_G` variant).
-- Never put credentials in these variables.
-- `$$BF_Hook` is not in the official globals table. Read the hook package from `$$BF_Payload`; the document-handling guide's `$$BF_Hook` (`options.files`) works only where your helper defines that alias.
-- Exit result: deliver responses through `$$BF_Model`, `$$BF_App` and `$$BF_Actions`, not the exit result. Examples exit with text (the thin wrapper exits `1`) or JSON (the signing script); for uploads, return the `files` array in both `$$BF_Model` and the exit result.
-- Use FileMaker hooks for authoritative server behaviour, not frontend layout structure. After a hook change that affects rendered data, verify through the normal app flow, not only the raw FileMaker output.
-- If you cannot see the FileMaker scripts, write a handoff contract (inputs, outputs, errors); don't invent script steps.
-- Behaviour can live outside the visible hook handlers: inspect hook scripts, helper scripts, custom functions, `asJSON*` fields, relationships, stored JSON and the helper file.
+Use the Klai MCP `get_guide` where available. For FileMaker contracts start with `assistantGuide_fileMaker`. Use `assistantPrompt_editPage_integration_v7` for integration settings and `assistantPrompt_GUIEditor_actionScripts_v7` for actions. Use `assistantPrompt_globalActionScripts_v7`, `guide_pageSchema_v8`, and `guide_mcpData` for app actions and model behavior.
 
-## Sources and guides
+For feature-specific work load `assistantGuide_Document_handling`, `assistantGuide_realtime_messaging`, `guide_pwaApps`, or `assistantGuide_IndexedDB` as needed. For app creation use `assistantGuide_mcp_create_app`. For schema and JavaScript use `assistantGuide_SITE_SCHEMA_REFERENCE` and `guide_javascript_v8`.
 
-Public docs (docs.klai.studio): [hooks overview](https://docs.klai.studio/reference/hooksoverview/), [common hooks](https://docs.klai.studio/reference/hooksoverview/commonoverview), [scoped hooks](https://docs.klai.studio/reference/hooksoverview/hooks), [lifecycle hooks](https://docs.klai.studio/reference/hooksoverview/lifecycle-hooks), [API callback](https://docs.klai.studio/reference/hooksoverview/callback), [well-known files](https://docs.klai.studio/reference/hooksoverview/well-known), [reducing payload size](https://docs.klai.studio/reference/hooksoverview/env_vars), [runUtilityHook](https://docs.klai.studio/reference/actions-processor/actions_overview/runutilityhook), [runOnCompleteHook](https://docs.klai.studio/reference/actions-processor/actions_overview/runoncompletehook), [install the helper file](https://docs.klai.studio/getting-started/ide-quick-tour/setup/install-bf-helper-file), [update the helper file](https://docs.klai.studio/reference/support-and-maintenance/updating-the-helper-file), [error codes](https://docs.klai.studio/reference/bf-error-codes), [password sign-in](https://docs.klai.studio/reference/authentication/basic-auth), [OAuth](https://docs.klai.studio/reference/authentication/oauth), [app model](https://docs.klai.studio/reference/site-settings/app-model), [page data flow](https://docs.klai.studio/getting-started/ide-quick-tour/first-app/page-data-flow).
-
-Klai Studio MCP guides (fetch with `get_guide` and the exact id). Hook path: `assistantPrompt_GUIEditor_actionScripts_v7` (named actions, runUtilityHook), `assistantPrompt_globalActionScripts_v7` (site-wide named actions), `assistantPrompt_editPage_integration_v7` (hook set name, onFormRequest, full schema), `assistantGuide_Document_handling` (uploads), `guide_mcpData` and `guide_pageSchema_v8` (model and app sync), `assistantGuide_fileMaker` (FileMaker hook contract; the first stop for server work). Also: `assistantGuide_mcp_create_app` (creating an app, helper file, hook set), `guide_dataModelsApp_v8` and `guide_dataModelsPage_v8` (data models), `assistantGuide_realtime_messaging` (channels), `guide_pwaApps` and `assistantGuide_IndexedDB` (offline, local storage), `assistantGuide_CreateData` (sample data), `assistantGuide_appPlanning` (multi-step builds), `guide_javascript_v8` (function strings), `assistantGuide_SITE_SCHEMA_REFERENCE` (site schema).
-
-Home-screen splash images: read `references/pwa-splash-compat.md` after `guide_pwaApps`.
+[Common hooks](https://docs.klai.studio/reference/hooksoverview/commonoverview) · [Scoped hooks](https://docs.klai.studio/reference/hooksoverview/hooks) · [App model](https://docs.klai.studio/reference/site-settings/app-model)

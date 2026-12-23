@@ -1,95 +1,22 @@
 # Data access patterns
 
-How hooks read data, write data and guard access. Legacy work leans on the ownership checks.
+## Authorize each operation
 
-## Data fetching: GetColumn family
+1. Validate request shape and identifiers before a lookup. Resolve the signed-in actor from the server-provided user and the project's existing access helpers. Use the verified caller for service routes.
+2. Require a resolved actor, a resolved target for updates and deletes, and the expected tenant or ownership match. Check required membership, privilege, and environment locks. Resolve ownership from stored records. Stamp it from the authorized context on create.
+3. Scope child lookups and lists by parent and tenant where applicable. Verify related writes independently. Return only permitted rows and fields.
+4. Map each mutation to approved writable fields, JSON types, and field-specific rules. Omitted keys preserve values. Define explicit null and empty values per field. Treat ownership and primary keys as separately controlled.
 
-- The usual read path is SQL (`ExecuteSQL`) wrapped in custom functions. Most reads hit one indexed field, so no layout switch or portal is needed.
-- Keep the WHERE clause on an indexed field. Return JSON (or a JSON array) so the hook can put it on the model without a second found-set walk.
+## Read prepared projections
 
-| Function | Returns |
-|---|---|
-| `GetColumn ( columnField ; whereField ; whereValue )` | The value(s) of one field where `whereField = whereValue` |
-| `GetColumnAsArray ( columnField ; whereField ; whereValue )` | One column, many rows, as a JSON array |
-| `GetColumnAsArray2Fields ( columnField ; whereField ; whereValue ; whereField2 ; whereValue2 )` | Two-condition match, such as parent key and owner key |
+Verify the signatures and result types of installed lookup functions. Use field references and bound SQL values where supported. Reuse an authorized JSON projection when its fields and types match the caller’s contract.
 
-- They take field references, not strings, so renaming a field doesn't break the SQL. Values go in as `?` bind parameters. Two small helpers return a field's quoted name and table name.
-- The `''||` prefix makes the result text. Point `columnField` at an `asJSON` calculation for ready-made JSON.
-- Full signatures are in reference-artifacts.md.
+For a single record, distinguish no match, one match, unexpected duplicates, and a query failure. For arrays, return a typed empty array when absence is expected. Check for SQL errors and validate JSON types before returning a projection. Concatenating SQL rows into JSON requires each row to be serialized for that JSON position.
 
-```txt
-Set Variable [ $record ; GetColumn ( <Table>::asJSON ; <Table>::id ; $id ) ]
-Set Variable [ $children ; GetColumnAsArray ( <ChildTable>::asJSON ; <ChildTable>::idParent ; $id ) ]
-```
+## Write through a bounded API
 
-## Data writing: universal CRUD
+For a general record writer, restrict the destination and writable fields inside the authorized API. Verify its input and result. Confirm the layout, relationship context and expected record before setting fields.
 
-- One script creates or updates any table from a JSON parameter, using the selector table (see data-modeling.md). A similar script handles delete.
-- Parameter: `{ "table": "<Table>", "object": { "id": "<empty = create>", "<field>": "<value>" } }`.
-- Result: the saved record's `asJSON`, or an error object with a code (-301 to -306 for setup or input problems, -999 for a commit failure).
-- It writes only the fields present in the object, so a save never overwrites untouched fields.
-- Call it from the utility script on a save, passing the model slot as `object`. Template: reference-artifacts.md.
+Capture `Get ( LastError )` immediately after important FileMaker steps, including each field write and commit. Save the first meaningful failure before calling revert, logging, or restoring context. Revert pending changes owned by the operation on failure. Return a typed outcome every time, including a failure during delete. Specify whether a previously deleted target is a safe success for a repeated request, and report any partial cleanup.
 
-## Ownership and privilege short-circuit
-
-- `onFormRequest` can refuse the page before filling the model: compare the caller's organisation with the record owner, then check a privilege or plan flag.
-
-```txt
-Set Variable [ $callerOrg ; <org for $$BF_User> ]
-Set Variable [ $recordOrg ; <org that owns the requested id> ]
-If [ $callerOrg ≠ $recordOrg ]
-  Set Variable [ $$BF_Actions ; BF_SetAction_showModal ( "error" ; "You do not own this record" ) ]
-  Exit Script
-End If
-If [ not <privilege check> ( "<plan flag>" ) ]
-  Set Variable [ $$BF_Actions ; BF_SetAction_showModal ( "warning" ; "Plan does not include this" ) ]
-  Exit Script
-End If
-```
-
-- User identity comes from the server-injected verified user, not from the client payload. `/api*` does not authenticate the HTTP caller, so add your own checks there.
-
-## Ownership techniques
-
-The short-circuit above refuses a page on `onFormRequest`. These techniques cover the rest of a hook's reads and writes. They are generic: use placeholders, not one table or one page. Typical patterns, not mandates.
-
-- **Check on every access.** Repeat the ownership check on each read, save, delete and related-row load. A successful page load does not authorise a later write.
-- **Look up, then compare.** Treat ids from the model, query, or `options` as untrusted. Load the record by that id, read the owner from the stored record, then compare with the owner resolved from `$$BF_User`. Do not trust an owner id the client sent.
-- **Scope the query.** When listing or fetching children, put the owner (or organisation) key in the WHERE clause as well as the parent key. `GetColumnAsArray2Fields` is the two-condition form of that read.
-- **Stamp owner on create.** Set the owner from the verified user on create. Do not copy an owner field from the client object.
-- **Do not let a save change owner.** Strip owner fields from the object passed to CRUD unless changing owner is an explicit, authorised operation with its own check.
-- **Check related records.** If the write touches a child, also confirm the caller owns the parent. Owning one row does not grant the related set.
-- **Privilege is not ownership.** A plan or privilege flag does not prove the caller owns the row. Check both when both apply.
-- **No user, no owned data.** If the hook can run with no signed-in user, refuse owned records rather than returning them.
-- **`/api*` and other server-only entry points.** The HTTP caller is not the signed-in app user. Authenticate that caller in the hook, then apply the same ownership rules before returning or changing data.
-- **Return only owned rows.** After a list or detail read, drop rows the caller does not own before writing `$$BF_Model` or `$$BF_App`. Do not put another owner's record on the model and hide it in the UI.
-
-```txt
-Set Variable [ $id ; <id from query, model or options> ]
-Set Variable [ $callerOwner ; <owner for $$BF_User> ]
-Set Variable [ $recordOwner ; <owner stored on the record $id> ]
-If [ IsEmpty ( $callerOwner ) or $callerOwner ≠ $recordOwner ]
-  Set Variable [ $$BF_Actions ; BF_SetAction_showModal ( "error" ; "You do not own this record" ) ]
-  Exit Script
-End If
-```
-
-## Guard loop with errors as browser actions
-
-- Wrap hook work in a single-pass `Loop` / `Exit Loop If`. A failed check queues a modal or alert on `$$BF_Actions` and exits. Check subscript results the same way.
-- The script result is not the UI channel; put UI instructions on `$$BF_Actions`.
-
-```txt
-Loop
-  If [ IsEmpty ( $requiredId ) ]
-    Set Variable [ $$BF_Actions ; BF_SetAction_showModal ( "error" ; "Missing id" ) ]
-    Exit Loop If [ 1 ]
-  End If
-  Perform Script [ "<work script>" ]
-  If [ <script result is an error> ]
-    Set Variable [ $$BF_Actions ; BF_SetAction_showAlert ( "Work failed" ; "error" ; Get ( ScriptResult ) ) ]
-    Exit Loop If [ 1 ]
-  End If
-  Exit Loop If [ 1 ]
-End Loop
-```
+[Examples](reference-artifacts.md) · [Relationships and JSON modeling](data-modeling.md) · [Transaction and retry scope](server-behaviour.md) · [Claris Set Error Capture](https://help.claris.com/en/pro-help/content/set-error-capture.html)

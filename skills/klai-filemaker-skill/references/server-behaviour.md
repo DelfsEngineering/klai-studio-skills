@@ -1,83 +1,40 @@
-# Server behaviour
+# Server behavior
 
-What the server provides around each hook call, and how to use it. These are typical patterns, not mandates.
+## Record outcomes and concurrent writes
 
-## Request context globals
+For a one-record operation, capture each write and commit failure before cleanup. Restore context only after confirmed cleanup. Preserve the original failure even if cleanup fails. When several writes must succeed together, use FileMaker transaction steps where supported. Give the transaction one owning script and window. A nested script can participate in its caller's transaction. Nested opening and committing have specific engine rules, so confirm the boundaries and conditions that automatically revert changes.
 
-- Request globals are read-only at hook time; the host fills them before the script runs: `$$BF_Query`, `$$BF_User`, `$$BF_Payload`.
-- The server attaches host, domain, subdomain, params and the verified user (secrets stripped). Identity comes from the verified user, not the client payload.
-- For utility calls the call type is in the payload; fall back to `$$BF_Hook` if it is empty.
+Record locks and optimistic revisions address different hazards. Resolve and authorize the target, acquire the appropriate lock, and compare the expected revision against the current value before writing. Return a distinct stale-edit outcome. Verify record-lock contention, required-field validation, and the failed-commit path in Development.
 
-```txt
-Set Variable [ $id ; JSONGetElement ( $$BF_Query ; "id" ) ]
-Set Variable [ $who ; JSONGetElement ( $$BF_User ; "id" ) ]
-Set Variable [ $type ; JSONGetElement ( $$BF_Payload ; "data.hookPackage.options.type" ) ]
-If [ IsEmpty ( $type ) ]  Set Variable [ $type ; JSONGetElement ( $$BF_Hook ; "options.type" ) ]  End If
-```
+[Claris Open Transaction](https://help.claris.com/en/pro-help/content/open-transaction.html) · [Commit Transaction](https://help.claris.com/en/pro-help/content/commit-transaction.html)
 
-## Client action queue
+### One button, several writes
 
-- UI instructions go into `$$BF_Actions` as a JSON array. The script result is not the UI channel.
-- Usual hooks: `onUtility`, `onFormRequest`, `onLogin`, `onRegistration`. The same hook may also write `$$BF_Model` or `$$BF_App`; those are data, not actions.
-- The client runs returned actions in order on the same action thread. `runUtilityHook` waits for the hook, then runs what came back. `nonBlocking` lets later actions continue, but the utility call still completes.
+Decide whether all changes must commit together. Use a single transaction when required and supported. For independent saves, track each requested item separately. For example, a rental shop can update the inspection notes for several boats independently.
 
-```txt
-Set Variable [ $$BF_Actions ; BF_SetAction_showAlert ( "Saved" ; "info" ; "Record saved" ) ]
-Set Variable [ $$BF_Actions ; BF_SetAction_Path ( "/home" ) ]
-Exit Script
-```
+| Outcome | What to return |
+| --- | --- |
+| No changes requested | A no-op. Clear any previous success flag. |
+| Every requested change committed | Success and the new revisions for those items. |
+| Some changes committed | Identify committed, failed, skipped and uncertain items. Keep unsaved edits. Retry only unresolved work after checking its current state. |
+| No confirmed commit | A rejection or an unknown outcome. Reconcile uncertain writes before retrying. |
 
-## Shared page model
+Preflight shared permissions and locks. Reset result flags before any early exit and clear the browser’s saving state on every outcome. Preserve the stage and first error per failed item. Report post-commit refresh, notifications and cache updates separately.
 
-- `onFormRequest` builds the page by writing slots on `$$BF_Model`. Later hooks, especially `onUtility`, read those slots back. Merge and replace rules are in core-concepts.md.
+## Jobs, timeouts, and retries
 
-```txt
-# onFormRequest
-Set Variable [ $$BF_Model ; JSONSetElement ( $$BF_Model ; "detail" ; $row ; JSONObject ) ]
-# a later onUtility on the same page
-Set Variable [ $id ; JSONGetElement ( $$BF_Model ; "detail.id" ) ]
-```
+Keep hook requests short. Published Klai guidance describes a 20-second server-hook limit. Confirm the actual caller's deadline and behavior on the configured version, including registration. A timeout leaves the write outcome uncertain until it is reconciled.
 
-## App-scoped cache
+For long work, authorize and accept one job, return a job ID, and make the status check enforce the same tenant boundary. When durable progress is required, persist a job row before acknowledging it. Record queued, running, and terminal outcomes with a last-update time and a safe error code. Use a stable request key or another deduplication rule when a caller can retry. Reconcile an uncertain submission before repeating side effects.
 
-- Write lists the session reuses onto `$$BF_App`, separate from the page model. `$$BF_App` is outbound only; the live app model is not read back into it.
-- A synced key (`appSync`) belongs on the app; if returned in both, the app value wins.
+A PSoS worker runs in its own session. Pass IDs and required context explicitly. With wait off, use durable state for the worker result. Treat external operations as separate from FileMaker commit and plan recovery if one side succeeds first. Use bounded batches and check a verified cancellation flag at safe points when cancellation is supported.
 
-```txt
-Set Variable [ $$BF_App ; JSONSetElement ( $$BF_App ; "recent" ; $rows ; JSONArray ) ]
-# the client session reuses app.recent on later pages
-```
+[Claris Perform Script On Server](https://help.claris.com/en/pro-help/content/perform-script-on-server.html)
 
-## Top-N trim
+## Bounded reads and cache
 
-- A lightweight alternative to pagination: sort the found set, omit everything after N, and send the summary. Offset pagination was not observed.
+Top-N is useful for a fixed preview. For a pageable list, return a bounded limit, deterministic ordering with a tie-breaker, and a cursor or offset plus a continuation signal. Specify empty and out-of-range results and how results behave if rows change between pages.
 
-```txt
-Go to Layout [ "<ListLayout>" ]
-Sort Records [ by <modified field> ; descending ]
-If [ Get ( FoundCount ) > $n ]
-  Go to Record/Request/Page [ $n + 1 ]
-  Omit Multiple Records [ Get ( FoundCount ) - $n ]
-End If
-Set Variable [ $$BF_App ; JSONSetElement ( $$BF_App ; "recent" ; <summary JSON> ; JSONArray ) ]
-```
+The receiver packages model and action outputs for the browser. Test whether the client merges or replaces the affected model, and keep shared cache keys with their app model owner. Separate a FileMaker projection, gateway cache, browser storage and service worker when debugging freshness.
 
-## Long work on the server
-
-- Limits: server hooks have 20 seconds before Klai treats them as failed; user create has 30 because it also runs registration. The browser allows 30 seconds for a whole sign-up request. There is no retry after a timeout. FileMaker error 1629 maps to Timeout; HTTP 408 only labels the client error page, and since base code v2.1 a 408 is a warning only. The client waits for the socket to be online before any hook call. Keep script run time short under traffic.
-- Keep short work in the hook. Send only slow work to the server: `Perform Script on Server` with Wait off, plus a short interrupt check inside long loops.
-- For API callbacks, queue the work and return a token or status instead of making the caller wait.
-
-```txt
-Loop
-  Perform Script [ "<loop interrupt>" ]
-  Exit Loop If [ $index ≥ $count ]
-  Perform Script on Server [ "<long job>" ; Parameter: $id ; Wait: Off ]
-  Set Variable [ $index ; $index + 1 ]
-End Loop
-```
-
-- Slow API work: queue a workflow and return only what can be prepared quickly, such as a token or processing status. For slow utility hooks on the client side, `nonBlocking` lets other actions run meanwhile.
-- Login hook failures surface as error 10157 (OAuth login: 10158), usually a FileMaker-side issue.
-- What users see on failure: deprecated tab change shows an error toast; deprecated on-complete shows a toast; an HTTP 408 changes the error page text. Timeout-specific UX for the hooks in use: Not yet documented.
-- Not yet documented: timeout-specific UX per hook. Transactions, Freeze Window, offset pagination and cookie handling in hook scripts were not observed.
+[Model outputs](core-concepts.md) · [Klai hook overview](https://docs.klai.studio/reference/hooksoverview/)

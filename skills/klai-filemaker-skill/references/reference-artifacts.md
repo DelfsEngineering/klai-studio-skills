@@ -1,111 +1,87 @@
-# Reference artifacts
+# Hook, API, and response examples
 
-Generic templates and signatures to adapt. They are reference implementations, not required dependencies. `<Placeholders>` stand for your own names.
+Adapt these examples to the verified Helper, gateway and business file. Angle brackets and pseudocode indicate steps that need an actual script, field, layout, or function from that file.
 
-## Generic CRUD script template
+## Thin utility hook
 
-One script creates or updates a record in any table from JSON. Setup: a `<SelectorTable>` with one global key field `id<Table>` per target table, and a `<SelectorLayout>` where each target has a table occurrence `<SelectorPrefix><Table>` related by `id<Table> = id`, with "allow creation" on the target side. An empty id creates; a set id updates. Parameter: `{ "table": "<Table>", "object": { "id": "<optional>", "<field>": "<value>" } }`.
+1. Read the branch from `$$BF_Payload` at `data.hookPackage.options.type`. Resolve the actor from the route's verified user context. For a fictional `reserveBoat` action, pass approved changes to a named API. Handle an unknown branch explicitly.
+2. Put both observations from `Perform Script` into one variable on the next script step.
 
-```txt
+```text
+Perform Script [ "<resolved API>" ; Parameter: $request ]
+Set Variable [ $call ; Value:
+  JSONSetElement ( "{}" ;
+    [ "stepError" ; Get ( LastError ) ; JSONNumber ] ;
+    [ "apiResult" ; Get ( ScriptResult ) ; JSONString ]
+  )
+]
+```
+
+3. A nonzero `stepError` means the call needs failure handling. Parse `apiResult` and check the called API's result contract. For a new API using the example below, require the JSON boolean `ok: true` and the expected data, including the matching record ID on an update. Reject a string such as `"true"`. Route invalid results through the same failure path.
+4. After verified success, update the intended `$$BF_Model` or `$$BF_App` keys and append the supported success action if needed. For failure, use the response path supported by the receiver and caller, with a safe error message. Verify every action helper's name, arity and return value before using it. Use the receiver’s required script exit value. The browser should show Saved only for the agreed success outcome with no overriding error.
+
+### List and detail example
+
+A fictional rental shop might return a public `boatChoices` array in `$$BF_App` and the customer’s `rentalDraft` in `$$BF_Model`. These keys are illustrative. Verify the actual client contract.
+
+- **Load or refresh.** Reuse the authorized list read. Return an array, including `[]` for a successful empty read. On a failed read, surface the error. Retain a prior list only while its scope and access remain valid. A previous value may be absent in a new request.
+- **Select.** Check access to the requested record. Return only the permitted detail fields. Clear stale detail when access changes.
+- **Save or delete.** Validate the write result before a refresh can replace `Get ( ScriptResult )`. On failure keep the user’s draft when permitted. After confirmed success, update or clear the selected detail and refresh the affected list. Prefer the shared read over replaying page-load side effects. If refresh fails after commit, say “Saved, but the list could not refresh” and retry the read only.
+
+## Single-record business API
+
+Use the established result convention where one exists. One example contract for a new API is `{"ok":true,"data":{"id":"reservation-demo"}}` on success and `{"ok":false,"error":{"code":"COMMIT_FAILED","message":"Reservation could not be saved"}}` on failure. Preserve the FileMaker code for internal diagnostics. Return failures to the caller even when the project also logs them.
+
+```text
 Set Error Capture [ On ]
-Set Variable [ $table ; JSONGetElement ( Get ( ScriptParameter ) ; "table" ) ]
-Set Variable [ $object ; JSONGetElement ( Get ( ScriptParameter ) ; "object" ) ]
-Set Variable [ $asJSONField ; "<SelectorPrefix>" & $table & "::asJSON" ]
-Loop   # single pass, for error trapping
-  If [ not <IsValidJSON> ( $object ) ]  $error = <ErrorObject> ( -301 ; "Invalid JSON object" ) ; Exit Loop If [ 1 ]
-  If [ $object = "{}" ]                 $error = <ErrorObject> ( -302 ; "Empty object, nothing to write" ) ; Exit Loop If [ 1 ]
-  If [ IsEmpty ( $table ) ]             $error = <ErrorObject> ( -303 ; "No table specified" ) ; Exit Loop If [ 1 ]
-  If [ table name not found ]           $error = <ErrorObject> ( -304 ; "Table does not exist" ) ; Exit Loop If [ 1 ]
-  If [ selector layout not found ]      $error = <ErrorObject> ( -305 ; "Selector layout missing" ) ; Exit Loop If [ 1 ]
-  If [ selector occurrence not found ]  $error = <ErrorObject> ( -306 ; "Selector not related to target table" ) ; Exit Loop If [ 1 ]
-  Go to Layout [ "<SelectorLayout>" ]
-  If [ Get ( TotalRecordCount ) = 0 ]  New Record/Request  End If
-  Set Field By Name [ "<SelectorTable>::id" & $table ; JSONGetElement ( $object ; "id" ) ]
-  Set Variable [ $object ; JSONDeleteElement ( $object ; "id" ) ]
-  Loop over JSONListKeys ( $object ; "" ):   # write only the fields present
-    Set Field By Name [ "<SelectorPrefix>" & $table & "::" & $key ; JSONGetElement ( $object ; $key ) ]
-  Commit Records/Requests
-  If [ Get ( LastError ) ≠ 0 ]
-    Revert Record/Request
-    $error = <ErrorObject> ( -999 ; "Unable to commit " & $table & " record. Error: " & Get ( LastError ) ) ; Exit Loop If [ 1 ]
-  End If
-  Set Variable [ $result ; GetField ( $asJSONField ) ]
-  Exit Loop If [ 1 ]
-End Loop
-Go to Layout [ original layout ]
-Exit Script [ If ( not IsEmpty ( $error ) ; $error ; $result ) ]
+Require a clean editing context or use one owned by this API.
+Record the original layout and any context the API needs to restore.
+Single-pass guard loop:
+  Validate request shape, identity, allowed fields and types.
+  Resolve exactly one authorized update target, or take the explicit create path.
+  Acquire the required record context or lock. Capture each material step error immediately.
+  Recheck mutable ownership and the expected revision under the lock.
+  For each approved field:
+    Set the field.
+    On the next step save Get ( LastError ).
+    On failure stop writing and preserve that code.
+  If all writes succeeded, commit the record.
+    On the next step save Get ( LastError ).
+    On failure preserve that code as the commit error.
+  Build success only after a confirmed commit.
+On failure revert pending edits owned by this operation and capture the revert outcome immediately.
+If revert fails, preserve the primary error and report uncertain cleanup. Block any later commit or navigation that could save pending edits, including in the receiver.
+After successful cleanup or commit, restore original context and return the saved result.
 ```
 
-Returns the saved record's `asJSON`, or an error object (-301 to -306 setup or input, -999 commit failure). `<IsValidJSON>` and `<ErrorObject>` stand for JSON-validation and error-object custom functions you already have. Per-table `asJSON` overrides can go in a `Case()`. A separate delete script usually sits beside it.
+For a related write, resolve the target occurrence and record before setting fields. For deletion, capture each delete and commit result immediately. State what happened to every requested record when cleanup spans multiple operations. See [server behavior](server-behaviour.md) for multi-record transactions.
 
-Call from a utility script:
+[Claris Set Error Capture](https://help.claris.com/en/pro-help/content/set-error-capture.html) · [Data access](data-access-patterns.md)
 
-```txt
-Perform Script [ "<CRUD script>" ; Parameter: JSONSetElement ( "" ;
-  [ "table" ; "<Table>" ; JSONString ] ;
-  [ "object" ; JSONGetElement ( $$BF_Model ; "<modelKey>" ) ; JSONObject ] ) ]
-Set Variable [ $saved ; Get ( ScriptResult ) ]
-```
+## HTTP callback response
 
-## Custom function signatures
+Verify the request method and path in `data.params.method` and `data.params.path` against the installed adapter. Match the exact approved endpoint. For a protected operation, verify service identity, permissions and tenant access. Limit anonymous responses to approved public data.
 
-```txt
-GetColumn ( columnField ; whereField ; whereValue )
-  // value(s) of columnField where whereField = whereValue
-  Let ( [ sql = List ( "SELECT ''|| " & <GetFieldName> ( columnField ) ;
-                       "FROM " & <GetTableName> ( whereField ) ;
-                       "WHERE " & <GetFieldName> ( whereField ) & "=?" ) ] ;
-    ExecuteSQL ( sql ; "" ; "" ; whereValue ) )
+A fictional rental shop could publish its opening hours. On a compatible Klai adapter, set these fields on the envelope returned to the gateway.
 
-GetColumnAsArray ( columnField ; whereField ; whereValue )
-  // same query; rows comma-joined and wrapped in [ ] to form a JSON array
-  "[" & ExecuteSQL ( sql ; "" ; "," ; whereValue ) & "]"
+| Public contract field | Example value | JSON type |
+| --- | --- | --- |
+| `data.response` | `{"opensAt":"09:00"}` | Object |
+| `data.contentType` | `"json"` | String |
+| `data.statusCode` | `200` | Number |
+| `data.headers` | `{}` | Object, when supported |
 
-GetColumnAsArray2Fields ( columnField ; whereField ; whereValue ; whereField2 ; whereValue2 )
-  // same, with "AND <whereField2>=?" and both values bound
-```
+Use a string body for text, HTML or XML. Verify status and headers at the gateway.
 
-`<GetFieldName>` and `<GetTableName>` return a field's quoted field name and table name from a field reference.
+For gateways supporting Klai’s beta `.well-known` GET/HEAD routing, check reserved paths, including MCP discovery and ACME. Use `data.params.wellKnown` and the path to match only the intended file. For an unmatched, nonreserved verification path, leave the content type empty on the documented Klai adapter so the gateway returns 404 with an empty body. Stop there. Never fall through to a private API. Verify GET and HEAD on the deployed gateway.
 
-Helper action builders (names vary by helper file): `BF_SetAction ( action ; optionsJSON )`, `BF_SetAction_Function ( js )`, `BF_SetAction_Path ( path )`, `BF_SetAction_showAlert ( title ; type ; text ; options )`. Each appends one action to `$$BF_Actions` and returns the array.
+[Klai callback docs](https://docs.klai.studio/reference/hooksoverview/callback) · [Well-known URLs](https://docs.klai.studio/reference/hooksoverview/well-known)
 
-## Document upload example
+## Uploads
 
-A thin hook script reads the options, hands off to an existing reusable script, writes the result on `$$BF_Model`, and exits. There are two upload backends, chosen by the upload component's file-proxy option: **S3 direct** (FileMaker returns presigned URLs, stores metadata only) and the **Klai file proxy** (client uploads to temporary storage that expires in 24 hours, then FileMaker pulls the file into a container).
+Use the installed uploader and Klai's `assistantGuide_Document_handling` to verify the action type and callback contract.
 
-S3 direct. The component calls `runUtilityHook` with `type: "getSignedURL"` and a `files` array, batching files with a short debounce (120 ms). Each file entry has `idFile`, `extension`, `name`, `type`, `size`, `meta`. FileMaker must echo `idFile` and return:
+- **Direct upload.** For the documented `getSignedURL` flow, read the approved file list from hook options and call the existing signing API. Validate file metadata and its intended record. Echo each `idFile` and return the URL fields the component expects. In the documented uploader flow the browser consumes `$$BF_Model._uploadSignedUrls`. The signer result stays a separate API contract. Verify the actual PUT and GET expiry in the signer.
+- **File proxy.** For the documented `uploadHandler` flow, verify the temporary file contract and expiry. Validate record access before retrieval. Use the supported FileMaker insert step for the container and verify the result before reporting success.
 
-```json
-{ "files": [ { "idFile": "<echoed>", "url": "<PUT presigned URL>", "downloadUrl": "<GET presigned URL>",
-               "meta": { "idDocument": "<document id>" } } ] }
-```
-
-```txt
-# hook script (S3 direct)
-Set Variable [ $files ; JSONGetElement ( $$BF_Hook ; "options.files" ) ]
-Perform Script [ "<URL signing script>" ; Parameter: JSONSetElement ( "" ; ["files"; $files; JSONArray] ; ["path"; <bucket path>; JSONString] ) ]
-Set Variable [ $files ; JSONGetElement ( Get ( ScriptResult ) ; "files" ) ]
-Set Variable [ $$BF_Model ; JSONSetElement ( $$BF_Model ; "_uploadSignedUrls" ; $files ; JSONArray ) ]
-Exit Script [ Text Result: 1 ]
-```
-
-- Return the `files` array both on `$$BF_Model._uploadSignedUrls` and in the signing script's result. A FileMaker result of `{ "error": {} }` is not a failure to the front end; only a non-empty `error` object is.
-- Proxy path: `runUtilityHook` (`uploadHandler`) sends `{ files: [ { url, fileName, uuid } ] }`; create the record, then Insert from URL into the container within 24 hours. Check extended privileges and network access for the container.
-- The source guide writes Insert from URL inside a Set Field calculation, which is not how that step is normally used; it is probably a standalone Insert from URL step into the container field (confirm in your FileMaker version).
-- Expiry: the guide's script signs PUT URLs for 900 seconds (15 minutes) and GET URLs for 86400 seconds (24 hours); one line in the same guide says PUT is 30 minutes. Pick one and document it.
-- Each uploader instance needs a unique name.
-
-## API callback response envelope
-
-```txt
-Set Variable [ $method ; JSONGetElement ( $$BF_Payload ; "data.params.method" ) ]
-Set Variable [ $response ; JSONSetElement ( "" ; "ok" ; True ; JSONBoolean ) ]
-Set Variable [ $contentType ; "json" ]
-Set Variable [ $statusCode ; 200 ]
-```
-
-- `$response` is the body. `$contentType` is `json` (default), `xml`, `text` or `html`. For JSON make `$response` a JSON object; for other types set the exact string.
-- `$statusCode` and `$headers` (a JSON object) are optional and need the callback script changed to pass `data.statusCode` and `data.headers` through.
-- Methods: GET, POST, PUT, PATCH, DELETE. Inbound data includes headers, query, body and `params.method`.
-- Site-root `.well-known` GET/HEAD requests (beta) reach the same hook with `params.wellKnown` true and `params.path`. Return 200 only for a file you serve, with the exact file text and `$contentType` `text`. For any other path leave `$contentType` empty so Klai returns 404.
-- The calling server may time out on slow work: queue it and return a token or status.
+Give multiple uploader instances distinct identities using the options supported by that component. Test both failure and success through the normal upload action.

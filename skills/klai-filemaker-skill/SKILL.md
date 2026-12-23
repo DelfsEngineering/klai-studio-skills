@@ -1,43 +1,32 @@
 ---
 name: klai-filemaker-skill
-version: 0.4.0
-description: Guides Claris ADK / FileMaker developers building a Klai Studio app, either new or from an existing FileMaker file. Use when someone wants to turn FileMaker work into a Klai Studio app.
+metadata:
+  version: "0.4.5"
+description: Build, audit, or maintain current Klai Studio integrations with FileMaker. Trace Helper routes, design hooks and business APIs, and verify FileMaker reads, writes, and responses.
 ---
-# ADK to Klai: thin router. Load references only when the table below says so.
-## First step
-Run `scripts/check-update` from this skill folder. If it prints an `UPDATE_AVAILABLE` notice, mention it once and ask whether to update later. Do not update in that same turn. Update only later, after the user asks in their own words.
-## No argument? Show this menu
-Show these, wait for a pick, start no work first.
-1. **Greenfield setup** (new app or lightly populated file): load `app-scenarios`, `setup` (full setup sequence, before the first hook), `core-concepts`, `data-modeling`, `hook-patterns`.
-2. **Legacy port** (existing file, live data or scripts): load `app-scenarios`, `core-concepts`, `data-access-patterns`, `data-modeling` (the slice), `hook-patterns`.
-3. **Reference lookup:** the user picks a topic from the table; load only that file.
-## Start here: ask first
-Ask: "New app or existing FileMaker file?" Then apply this rule:
-1. **Greenfield with a seed file:** a new app, or an existing file that is lightly populated (structure but little or no production data, no critical scripts in use). Its tables are a starting schema to refine.
-2. **Legacy pipeline:** real production data, active scripts or dependent workflows.
-3. **Unsure:** ask whether anyone relies on the file today. Never infer the mode; record the answer in the run record.
-4. **Account needed:** the user needs a Klai Studio client account. If they do not have one, they can sign up for free at [www.klai.studio](https://www.klai.studio).
-## Report friction or a documentation gap
-While using this skill you MUST call the Klai Studio MCP `report_issue` tool whenever you hit friction, confusion, missing documentation or unexpected behaviour. Say what the friction was and why it mattered; this feedback loop improves the skill.
-If the skill, or one of its references, does not cover something you needed, report that as a documentation gap with the same `report_issue` tool. Say what is missing and where it was needed (which step or reference). This applies on every run, not only while troubleshooting. Keep the report generic: no credentials, customer data or private names.
-## Every run (the first two run silently, alongside the first question)
-- **Fetch from main.** Fetch this SKILL.md from `main`; the fetched copy governs the run. Record its commit.
-- **Update check.** The first-step `scripts/check-update` run is the check (details in `references/skill-operations.md`). Do not run a separate manual version comparison.
-- **Record.** Copy `assets/record-template.md` to `adk-runs/<slug>/RECORD.md`; tick boxes as you go.
-## Must read before building
-Before any build step (table, field or hook script), read `references/core-concepts.md`. Before wiring a page to FileMaker, use its routing checklist to trace the Helper, receiver and hook handler. For initial integration or a new hook set, follow `references/setup.md`. Where a reference says "Not yet documented", say so; don't guess.
-## Gates
-A = scope and entry mode agreed. B = every hook backed by a loaded pattern file, core-concepts loaded. C = each hook tested on its own.
-## References (read on demand only)
-| Reference | Read when |
-|---|---|
-| references/core-concepts.md | **MUST READ before building** (Gate B); how hooks reach FileMaker; sources |
-| references/setup.md | Configuring the Helper and business file accounts, installing the integration, or generating an additional hook set |
-| references/data-modeling.md | Designing tables, selectors or JSON fields |
-| references/hook-patterns.md | Planning or building any hook (Gate B); 11 FileMaker hooks in use, plus 2 deprecated |
-| references/data-access-patterns.md | Reading or writing data, privileges, guards |
-| references/app-scenarios.md | Choosing Greenfield or Legacy, scoping |
-| references/reference-artifacts.md | Need a template, signature or example |
-| references/server-behaviour.md | Request context, queues, cache, long jobs |
-| references/skill-operations.md | Fetch-from-main, update check, run record, friction reports |
-| references/troubleshooting.md | A change does not behave as expected; troubleshooting use cases |
+
+# Klai Studio with FileMaker
+
+At the start of each use, run `node scripts/check-update` once from this skill’s directory if Node.js 18+ is available and the task permits an update check. Mention only `UPDATE_AVAILABLE`. Continue silently if skipped or unavailable. Never install an update automatically. See [update notices](references/skill-operations.md#update-notices).
+
+Use this skill bundle as a unit. For an explicitly requested upstream review, pin the commit and read its references from that commit. See [skill operations](references/skill-operations.md).
+
+Use fictional examples written from scratch. Keep private names, credentials, source code, distinctive workflows and audit evidence out of the skill. See [example privacy](references/skill-operations.md#example-privacy).
+
+| Task | Start here |
+| --- | --- |
+| New app or lightly populated seed file | [App scenarios](references/app-scenarios.md) and [setup](references/setup.md) |
+| Connect an existing FileMaker workflow | [App scenarios](references/app-scenarios.md) and [data access](references/data-access-patterns.md) |
+| Audit, repair, or maintain an integration or the skill | [Troubleshooting](references/troubleshooting.md), [evidence and provenance](references/skill-operations.md#evidence-and-feedback), and the affected route |
+| Reference lookup | Read the relevant reference directly |
+
+Ask whether people rely on an existing file's data or scripts only when that changes the build approach. For an audit, use the requested file and scope.
+
+## Build and verify
+
+1. Before designing a hook, read [core concepts](references/core-concepts.md) and [hook patterns](references/hook-patterns.md). Trace the configured gateway, Helper transmitter and business receiver to the exact handler. Check whether the receiver branches explicitly or resolves scripts by name.
+2. For database work, read [data access](references/data-access-patterns.md) and [data modeling](references/data-modeling.md). Use a thin hook adapter and a reusable API for business writes. Capture step errors and API results before cleanup or refresh. Confirm commit and the final response before showing success.
+3. Use [reference examples](references/reference-artifacts.md) for hook, API, [list and detail](references/reference-artifacts.md#list-and-detail-example), and HTTP response patterns. Read [server behavior](references/server-behaviour.md) for transactions, concurrent edits, queued work, and pagination.
+4. For a build, use the [run record](assets/record-template.md) to track scope, verified contracts, and test results. Verify each changed hook through its normal entry point in Development. For a read-only audit, record evidence and runtime gaps without running writes.
+
+For iOS launch images, see the [PWA supplement](references/pwa-splash-compat.md).

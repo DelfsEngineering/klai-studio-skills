@@ -1,36 +1,10 @@
 # App scenarios
 
-Choosing and running a Greenfield or Legacy build. Entry rule first; don't infer the mode.
+| Mode | Scope and order |
+| --- | --- |
+| Greenfield | Shape one UI workflow, then add its data model and hooks as needed. Follow [setup](setup.md) before the first FileMaker request. |
+| Greenfield with a seed file | Reuse the seed tables and adapt them to the screen. Verify the existing relationships and scripts the new workflow will use. |
+| Existing workflow | Scope one workflow and map its tables, roles, script callers, writes, and existing test paths before changing anything. Preserve the contracts other callers still use. |
+| Audit or maintenance | Start from the requested file, route, or skill version. Trace actual dispatch and data ownership. Record confirmed behavior, version-dependent behavior, and runtime evidence still needed. |
 
-## Entry rule: greenfield or legacy
-
-1. Ask: "New app or existing FileMaker file?"
-2. New app: Greenfield.
-3. Existing file with tables or structure but little or no production data and no critical scripts in use: Greenfield with a seed file. Treat its tables as a starting schema to refine, not a system to map and port.
-4. Existing file with real production data, active scripts, or workflows the client depends on: Legacy. Only this case uses the legacy pipeline.
-5. Unsure: ask whether anyone relies on the file's data, scripts or workflows today. A yes means Legacy.
-
-| Mode | Data model | Order of work |
-|---|---|---|
-| Greenfield | Emerges with the UI | UI first, then hook by hook |
-| Greenfield with seed file | Seed tables are a starting schema to refine | UI first, then hook by hook |
-| Legacy | Existing structure; map it first | Scope a slice, then map, then hook by hook |
-
-## Greenfield with seed file
-
-- Let the user ideate in Klai and get a good-looking UI built first.
-- Then flesh it out hook by hook. The data model and UI emerge together; add a hook when a screen needs it.
-- With a seed file, keep its tables as the starting schema and refine them as screens demand. Don't port it as if it were a live system.
-- Test each hook on its own before adding the next (Gate C).
-
-## Legacy: scope the slice
-
-- Decide what the user wants to surface and which data that needs. That is the only data to pay attention to.
-- Example: a full system runs a business, but the user only wants an invoice portal. Invoices and payments are the slice; ignore the rest.
-- A small slice keeps the hook surface small enough that every hook stays testable on its own.
-- Map the existing FileMaker structure first, then decide what stays and what gets re-homed.
-- Lean on the ownership and privilege checks (data-access-patterns.md).
-
-## Greenfield setup checklist
-
-The full setup sequence (helper file, credentials, hook sets, test) is in setup.md. Follow it in order before the first hook.
+If the build mode is unclear, ask whether people depend on the existing file's data, scripts, or workflows. Repeat the hook-by-hook design and verification cycle for each scoped workflow.

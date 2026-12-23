@@ -1,31 +1,17 @@
 # Data modeling
 
-How to shape FileMaker tables and JSON so hooks can read and write them generically. Greenfield mostly; in Legacy it applies only to the slice being ported.
+## Related records
 
-## Selector table and table occurrences
+Before writing through a relationship, verify the starting layout and table occurrence, match fields, storage options, related-create setting and target occurrence. Check that the relationship resolves to the intended record. Restore the caller’s context after commit or confirmed cleanup.
 
-- Use a selector-type base table instead of Perform Find / Set Field sequences. It has its own table occurrence in the relationship graph, plus one occurrence per target table.
-- One global key field per target table (`id<Table>`) lives in the selector table. Each target occurrence is related by `<SelectorTable>::id<Table> = <SelectorPrefix><Table>::id`, with "allow creation" on the target side.
-- Effect: an empty key plus a field set creates a record; a set key updates that record. A hook sets selector keys and a universal CRUD script does the rest (see data-access-patterns.md and reference-artifacts.md).
-- Benefits: no layout switch for the write, no found-set side effects on the user's context, one tested path for create, read, update and delete.
-- Each target table needs a calculated `asJSON` field that the script returns.
+An empty match key can create a related record only where the relationship and FileMaker steps support it. Use an explicit create path when that contract is unclear. Treat a missing update target as a separate outcome. Clear transient match values where the surrounding workflow expects it. Be explicit about which script owns the layout, found set and temporary state.
 
-## Related JSON list instead of portals
+## Store authoritative values and return projections
 
-- Don't load a portal to get related rows. Set a selector key, read a prepared related-JSON calculation, put it on `$$BF_Model` (or `$$BF_App`), then queue a named action so a filter can run client-side.
-- Pattern (used in `onFormRequest`):
+- Use fields for ownership, join keys, uniqueness, and values that need indexing or constraints.
+- Use stored JSON for document-shaped settings or data that moves as a unit. Record who writes it, its schema and revision, and how schema changes are migrated. Scope preferences to the right user, account, organization, or installation.
+- Use calculated JSON to return only what a caller needs. List, detail and public projections can have different shapes. Verify which one each caller reads.
+- Use a write-conflict revision for saves where concurrent changes matter. Give public cache validators their own contract.
+- For related rows, return a bounded, ordered JSON projection with an explicit empty shape. Use top-N for a preview and a paged contract for longer lists.
 
-```txt
-Go to Layout [ "<SelectorLayout>" ]
-Set Field [ <SelectorTable>::<matchKey> ; $keyList ]
-Set Variable [ $rows ; <related JSON calc> ]
-Set Variable [ $$BF_Model ; JSONSetElement ( $$BF_Model ; "rows" ; $rows ; JSONArray ) ]
-Set Variable [ $$BF_Actions ; BF_SetAction_namedAction ( "<filter named action>" ) ]
-Go to Layout [ original layout ]
-```
-
-## Calculated JSON fields and stored JSON
-
-- Prefer existing `asJSON*` calculated fields and helper functions before hand-building response JSON. Point `GetColumn` family calls at an `asJSON` field to get ready-made JSON.
-- When reading existing behaviour, inspect calculated `asJSON*` fields, relationships and stored JSON as well as hook scripts, because behaviour can live outside the visible handlers.
-- Design rules for stored JSON (when to store versus calculate): Not yet documented.
+[Data access](data-access-patterns.md) · [Server behavior](server-behaviour.md)

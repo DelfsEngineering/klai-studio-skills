@@ -1,145 +1,122 @@
 #!/usr/bin/env node
 'use strict';
 
-// Notice-only daily version check. Never updates skill files.
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
 
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-
-const SKILL_DIR = path.resolve(__dirname, '..');
-const VERSION_URL =
-  process.env.KLAI_UPDATE_VERSION_URL ||
-  'https://raw.githubusercontent.com/DelfsEngineering/klai-studio-skills/main/skills/klai-filemaker-skill/VERSION';
-const STATE_PATH = path.join(
-  os.homedir(),
-  '.klai-skills',
-  'klai-filemaker-skill-update.json'
-);
-const DAY_MS = 24 * 60 * 60 * 1000;
-const WEEK_MS = 7 * DAY_MS;
-const FETCH_TIMEOUT_MS = 3000;
-
-function readInstalledVersion() {
-  const versionFile = path.join(SKILL_DIR, 'VERSION');
-  if (!fs.existsSync(versionFile)) {
-    return { error: 'VERSION file missing from skill install.' };
-  }
-  const value = fs.readFileSync(versionFile, 'utf8').trim();
-  if (!value) {
-    return { error: 'VERSION file empty in skill install.' };
-  }
-  return { version: value };
-}
+const versionFile = path.resolve(__dirname, '..', 'VERSION');
+const configDir = path.join(os.homedir(), '.klai-skills');
+const urlFile = path.join(configDir, 'klai-filemaker-skill-version-url');
+const stateFile = path.join(configDir, 'klai-filemaker-skill-update.json');
+const day = 24 * 60 * 60 * 1000;
 
 function parseVersion(value) {
-  return String(value || '0')
-    .trim()
-    .split('.')
-    .map((part) => {
-      const n = parseInt(part, 10);
-      return Number.isFinite(n) ? n : 0;
-    });
+  if (typeof value !== 'string' || !/^\d+\.\d+\.\d+$/.test(value)) return null;
+  const parts = value.split('.').map(Number);
+  return parts.every(Number.isSafeInteger) ? parts : null;
 }
 
-function isNewer(remote, local) {
-  const a = parseVersion(remote);
-  const b = parseVersion(local);
-  const len = Math.max(a.length, b.length);
-  for (let i = 0; i < len; i += 1) {
-    const left = a[i] || 0;
-    const right = b[i] || 0;
-    if (left > right) return true;
-    if (left < right) return false;
+function compareVersions(left, right) {
+  for (let index = 0; index < left.length; index += 1) {
+    if (left[index] !== right[index]) return left[index] - right[index];
   }
-  return false;
+  return 0;
 }
 
 function readState() {
   try {
-    return JSON.parse(fs.readFileSync(STATE_PATH, 'utf8'));
-  } catch (_err) {
+    const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    return state && typeof state === 'object' && !Array.isArray(state) ? state : {};
+  } catch {
     return {};
   }
 }
 
 function writeState(state) {
-  fs.mkdirSync(path.dirname(STATE_PATH), { recursive: true });
-  fs.writeFileSync(STATE_PATH, JSON.stringify(state, null, 2) + '\n');
-}
-
-function parseTime(value) {
-  if (!value) return 0;
-  const ms = Date.parse(value);
-  return Number.isFinite(ms) ? ms : 0;
-}
-
-async function fetchPublishedVersion() {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  const tempFile = stateFile + '.' + randomUUID() + '.tmp';
   try {
-    const response = await fetch(VERSION_URL, { signal: controller.signal });
-    if (!response.ok) return null;
-    const text = (await response.text()).trim();
-    return text || null;
-  } catch (_err) {
-    return null;
-  } finally {
-    clearTimeout(timer);
+    fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+    fs.writeFileSync(tempFile, JSON.stringify(state, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+    fs.renameSync(tempFile, stateFile);
+  } catch {
+    process.stderr.write('UPDATE_STATE_UNAVAILABLE\n');
+    try {
+      fs.rmSync(tempFile, { force: true });
+    } catch {
+      // The notice can still be shown without saving its state.
+    }
   }
 }
 
-function noticeText(latest) {
-  return (
-    'UPDATE_AVAILABLE: A newer version of this skill is available (v' +
-    latest +
-    '). Mention this once and ask the user whether to update later. Do not update in this turn. Update only later, after the user asks in their own words.'
-  );
+function isRecent(value, now, age) {
+  if (typeof value !== 'string') return false;
+  const timestamp = Date.parse(value);
+  return timestamp <= now && now - timestamp < age;
+}
+
+function configuredUrl() {
+  let value = process.env.KLAI_UPDATE_VERSION_URL;
+  if (!value && fs.existsSync(urlFile)) value = fs.readFileSync(urlFile, 'utf8').trim();
+  if (!value) return null;
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
+    throw new Error('Invalid public version URL');
+  }
+  return url.href;
+}
+
+async function fetchVersion(versionUrl) {
+  try {
+    const response = await fetch(versionUrl, { signal: AbortSignal.timeout(3000) });
+    if (!response.ok) return null;
+    const version = (await response.text()).trim();
+    return parseVersion(version) ? version : null;
+  } catch {
+    return null;
+  }
 }
 
 async function main() {
-  if (process.env.KLAI_NO_UPDATE_CHECK) {
-    return;
-  }
+  if (process.env.KLAI_NO_UPDATE_CHECK) return 'UPDATE_CHECK_SKIPPED';
 
-  const installedResult = readInstalledVersion();
-  if (installedResult.error) {
-    process.stdout.write(installedResult.error + '\n');
-    return;
-  }
-  const installed = installedResult.version;
+  const versionUrl = configuredUrl();
+  if (!versionUrl) return 'UPDATE_CHECK_SKIPPED';
+
+  const installed = fs.readFileSync(versionFile, 'utf8').trim();
+  const installedParts = parseVersion(installed);
+  if (!installedParts) return 'UPDATE_CHECK_UNAVAILABLE';
+
   const state = readState();
   const now = Date.now();
-  const lastCheck = parseTime(state.lastCheck);
-  let latest = state.latestVersion || null;
-
-  if (!lastCheck || now - lastCheck >= DAY_MS) {
-    const published = await fetchPublishedVersion();
+  const needsCheck = !isRecent(state.lastCheck, now, day);
+  if (needsCheck) {
+    state.latestVersion = await fetchVersion(versionUrl);
     state.lastCheck = new Date(now).toISOString();
-    if (published) {
-      latest = published;
-      state.latestVersion = published;
+  }
+
+  const publishedParts = parseVersion(state.latestVersion);
+  let status = 'UPDATE_CHECK_UNAVAILABLE';
+  let notify = false;
+  if (publishedParts) {
+    notify = compareVersions(publishedParts, installedParts) > 0;
+    if (!notify) {
+      status = 'UPDATE_CURRENT';
+    } else if (state.latestVersion === state.notifiedVersion && isRecent(state.notifiedAt, now, 7 * day)) {
+      status = 'UPDATE_CHECK_SKIPPED';
+      notify = false;
+    } else {
+      status = 'UPDATE_AVAILABLE: v' + state.latestVersion + ' (installed v' + installed + ')';
+      state.notifiedVersion = state.latestVersion;
+      state.notifiedAt = new Date(now).toISOString();
     }
-    writeState(state);
   }
 
-  if (!latest || !isNewer(latest, installed)) {
-    return;
-  }
-
-  const notifiedAt = parseTime(state.notifiedAt);
-  const alreadyNotified =
-    state.notifiedVersion === latest && notifiedAt && now - notifiedAt < WEEK_MS;
-  if (alreadyNotified) {
-    return;
-  }
-
-  process.stdout.write(noticeText(latest) + '\n');
-  state.notifiedVersion = latest;
-  state.notifiedAt = new Date(now).toISOString();
-  writeState(state);
+  if (needsCheck || notify) writeState(state);
+  return status;
 }
 
-main().catch(() => {
-  process.exitCode = 0;
-});
+main()
+  .then(status => process.stdout.write(status + '\n'))
+  .catch(() => process.stdout.write('UPDATE_CHECK_UNAVAILABLE\n'));
