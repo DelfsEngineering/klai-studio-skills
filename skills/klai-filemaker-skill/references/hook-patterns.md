@@ -37,6 +37,25 @@ Naming convention: the `$$BF_*` variable names used here are the standard, canon
 | `onTabChange` | Deprecated | Wizard tab change, when server validation is on. Agents can build their own custom check instead |
 | `onComplete` | Deprecated | `runOnCompleteHook`, after client validation. Finish a wizard; returned actions run, no actions means go to `/` |
 
+## Hook-type selection
+
+One row for each of the 12 FileMaker hooks in use. Cells use only what this skill already documents. A return that is not documented is "Not yet documented".
+
+| Hook | When to use it | What triggers it | What it returns |
+|---|---|---|---|
+| `onFormRequest` | Fill `$$BF_Model` for a page whose data comes from FileMaker; refuse the page for ownership or plan | Page load, when enabled on the page. Skipped with query `_onFormRequest=0`; server-rendered page fetches don't set that skip. Auth runs first | Writes slots on `$$BF_Model`. A `data.code` in the result fails the load. Returned actions queue before `onFormLoad` |
+| `onUtility` | Page actions such as save, delete, or refresh; branch on `options.type` | The `runUtilityHook` action | Model merge and queued actions. FileMaker can return `model`, `app`, `actions`, and `pages` / `form` updates |
+| `onBeforeRegistration` | Allow or block signup | Before a new user record is created (password signup or new OAuth user). Returning sign-ins and internal creates skip it | `model.createUser`: true allows, false blocks. A missing hook, error, or other value allows signup |
+| `onRegistration` | Post-signup logic. Failure does not delete the user | After the user is created and verification sent | Returned actions join the sign-up thread. None means the browser goes to the dashboard. An error leaves the user in place and stops the thread |
+| `onLogin` (server) | App flags, role-based actions, or a redirect override. Separate from the client `onLogin` named action | After a successful login (standard or OAuth). Payload is only `{ query }`; identity comes from the session | Flags, role-based actions, or a path action. Redirect order: a returned path action, then the `?redirect` query, then `/` |
+| `onAuthNotifier` | Send verification, reset, and magic-link mail by `type` | Server auth-mail notifier; trusted server only | Ignores returned actions and model changes. Return shape: Not yet documented |
+| `onApiCall` | External callbacks, data endpoints, or entry links. Authenticate the HTTP caller in the hook | Any method on `/api*`; trusted server only | `$response` body. `$contentType` is `json` (default), `xml`, `text`, or `html`. `$statusCode` and `$headers` are optional. Slow work: return a token or status |
+| Message received | React to a channel message | Realtime channel `receive` and `listen` modes; trusted server only | `receive` is awaited but its return value isn't applied; `listen` isn't awaited. Return shape: Not yet documented |
+| `onSiteMap` | Add dynamic clean URLs to the sitemap | `GET /sitemap.xml` | `response.urls`, each with `loc` (must start with `/`) and optional `lastmod`. A missing or malformed hook falls back to the static sitemap |
+| AI assistant tool | Run a named tool. Semantic search doesn't use this hook | Assistant or MCP tool calls; trusted server only. Function name is inside the payload | `nonBlocking: true` returns to the model at once. Return shape: Not yet documented |
+| `onAppLoad` | App-wide start-up actions | After the site loads (skipped with `_onAppLoad=0`) | Client action array. FileMaker is called only if an action is `runUtilityHook` |
+| `onFormLoad` | Auth actions such as `authVerify` or token login; start-up utility call | After the page load applies returned actions; also on hydration | Client action array. FileMaker is called only if an action is `runUtilityHook` |
+
 ## Component lifecycle events
 
 These are events and reserved named action names for custom components. They are not FileMaker hooks and they are not in the hook count.
