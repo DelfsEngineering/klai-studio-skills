@@ -1,8 +1,8 @@
 ---
 name: klai-filemaker-skill
 metadata:
-  version: "0.4.5"
-description: Build, audit, or maintain current Klai Studio integrations with FileMaker. Trace Helper routes, design hooks and business APIs, and verify FileMaker reads, writes, and responses.
+  version: "0.4.6"
+description: Build, audit, or maintain Klai Studio integrations with FileMaker. Trace Helper routes, design hooks and business APIs, and verify reads, writes and browser responses.
 ---
 
 # Klai Studio with FileMaker
@@ -12,6 +12,8 @@ At the start of each use, run `node scripts/check-update` once from this skillâ€
 Use this skill bundle as a unit. For an explicitly requested upstream review, pin the commit and read its references from that commit. See [skill operations](references/skill-operations.md).
 
 Use fictional examples written from scratch. Keep private names, credentials, source code, distinctive workflows and audit evidence out of the skill. See [example privacy](references/skill-operations.md#example-privacy).
+
+When available, use [Claris ADK skills](https://help.claris.com/en/agentic-development-kit-help/content/skills.html) for FileMaker tooling, engine behavior and project standards. Apply those standards to new internal scripts. Preserve the [Klai routing and response contracts](references/hook-patterns.md). Klai works without ADK. Only scaffold an ADK Web Viewer app for a requested embedded interface.
 
 | Task | Start here |
 | --- | --- |

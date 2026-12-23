@@ -17,7 +17,7 @@ Set Variable [ $call ; Value:
 ]
 ```
 
-3. A nonzero `stepError` means the call needs failure handling. Parse `apiResult` and check the called API's result contract. For a new API using the example below, require the JSON boolean `ok: true` and the expected data, including the matching record ID on an update. Reject a string such as `"true"`. Route invalid results through the same failure path.
+3. Handle a nonzero `stepError` as a failed call. Parse `apiResult` against the [agreed contract](#single-record-business-api). A subscript that omits its result can leave a prior [Get ( ScriptResult )](https://help.claris.com/en/pro-help/content/get-scriptresult.html) visible. Return an explicit outcome on every API path. For repeated writes to the same ID, verify which attempt succeeded, for example with an echoed request ID.
 4. After verified success, update the intended `$$BF_Model` or `$$BF_App` keys and append the supported success action if needed. For failure, use the response path supported by the receiver and caller, with a safe error message. Verify every action helper's name, arity and return value before using it. Use the receiver’s required script exit value. The browser should show Saved only for the agreed success outcome with no overriding error.
 
 ### List and detail example
@@ -30,7 +30,14 @@ A fictional rental shop might return a public `boatChoices` array in `$$BF_App` 
 
 ## Single-record business API
 
-Use the established result convention where one exists. One example contract for a new API is `{"ok":true,"data":{"id":"reservation-demo"}}` on success and `{"ok":false,"error":{"code":"COMMIT_FAILED","message":"Reservation could not be saved"}}` on failure. Preserve the FileMaker code for internal diagnostics. Return failures to the caller even when the project also logs them.
+Preserve the existing API contract. For a new API, follow the project's [resolved standards](https://help.claris.com/en/agentic-development-kit-help/content/standards-packs.html). Choose one status convention per API.
+
+| Contract | Example confirmed save | Failure |
+| --- | --- | --- |
+| Claris ADK baseline | `{"errorCode":0,"message":"","data":{"id":"demo"}}` | Nonzero numeric `errorCode` and a safe message |
+| Boolean example | `{"ok":true,"data":{"id":"demo"}}` | `{"ok":false,"error":{"code":"COMMIT_FAILED","message":"Save failed"}}` |
+
+Check the declared JSON type and value before coercion. Reject missing, malformed or contradictory status, including strings such as `"0"` or `"true"`. Confirm the agreed commit guarantee and expected data, including a matching update ID. Reconcile uncertain writes before retrying. Preserve internal diagnostics and return failures even when logged.
 
 ```text
 Set Error Capture [ On ]
@@ -51,7 +58,8 @@ Single-pass guard loop:
   Build success only after a confirmed commit.
 On failure revert pending edits owned by this operation and capture the revert outcome immediately.
 If revert fails, preserve the primary error and report uncertain cleanup. Block any later commit or navigation that could save pending edits, including in the receiver.
-After successful cleanup or commit, restore original context and return the saved result.
+Restore context only after confirming commit or cleanup for this request.
+Return the saved result and cleanup outcome through the agreed channel.
 ```
 
 For a related write, resolve the target occurrence and record before setting fields. For deletion, capture each delete and commit result immediately. State what happened to every requested record when cleanup spans multiple operations. See [server behavior](server-behaviour.md) for multi-record transactions.

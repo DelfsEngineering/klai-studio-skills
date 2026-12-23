@@ -14,7 +14,9 @@ Trace the actual receiver in the target business file. Several apps can share th
 
 Check the page set, action override and common fallback in execution order. Compare computed names literally, including spaces. For dynamic calls, restrict permitted hook and set combinations on the server. Reject unrecognized targets before dispatch. Verify the handler’s own operation and access checks. A hook set name never proves authorization.
 
-Inspect global setup, cleanup and any receiver commit. An alert or redirect alone does not stop later steps. Ensure a denial stops the operation and a failed revert cannot fall through to another commit.
+Preserve computed script names and framework globals such as `$$BF_Model`. Apply project naming rules to the reusable API behind the handler. Before renaming a directly referenced script, check for other callers and by-name lookups.
+
+Inspect global setup, cleanup and any receiver commit. An alert or redirect alone does not stop later steps. Ensure a denial stops the operation.
 
 ## Server routes
 
@@ -49,8 +51,14 @@ For a new OAuth user, names such as `nameFirst` and `nameLast` can be empty. Rea
 - Capture the FileMaker step outcome and the subscript result immediately after the call. Validate the result against its contract before returning data or success actions. Use the route's supported error field or failure action. An HTTP status, a FileMaker step error, a returned API error and a browser action serve distinct consumers.
 - Document the purpose, parameters, return value and behavior changes using the project’s conventions. Check for unresolved script references, missing functions and empty branches.
 
+### Pass cleanup status to the receiver
+
+A `$local` belongs to one script. A `$$global` can persist across requests in the same file and session. Prefer explicit parameters and results. For a fixed handler exit value, use a server-owned response field or same-file flag reset to unsafe before dispatch. Ignore client-supplied flags. Pass an explicit outcome across files or worker sessions. After a write attempt, the receiver must block further commits and layout changes unless this request confirms commit or clean recovery. [Claris variable scope](https://help.claris.com/en/pro-help/content/using-variables.html)
+
 See the [hook and API examples](reference-artifacts.md) and [data access rules](data-access-patterns.md).
 
 ## Verify one route at a time
 
-Record the target environment, exact route, expected response and expected state. In Development, prove an authorized success through the normal caller. For write routes, test invalid input, denied access, an unknown branch where applicable, and a failed write. Check that the failure returns the intended response, preserves the original cause, and leaves the expected record state. Confirm model merge or replace behavior and successful refresh in the browser. Read a changed script back and verify dependent callers before closing the work.
+Record the environment, route and expected state. Read back a changed script. A direct ADK run tests that script in the active FileMaker Pro session. It can bypass the gateway, Helper, app identity and browser deadline.
+
+In Development, exercise the normal page action or endpoint through the Helper and receiver. Test authorized success and denial. For writes, include invalid input, an unknown branch where applicable and a failed write. Compare stored state, original error, final response and browser feedback, including model merge and refresh. Mark any untested stage explicitly.

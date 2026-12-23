@@ -2,7 +2,7 @@
 
 `klai-filemaker-skill` guides agents building, porting, or reviewing integrations between Klai Studio and FileMaker.
 
-**Version 0.4.5** covers current Klai integrations. See [SKILL.md](SKILL.md) for the workflow and [skill operations](references/skill-operations.md) for provenance and update checks.
+**Version 0.4.6** works with or without Claris ADK. See [SKILL.md](SKILL.md) for the workflow and [skill operations](references/skill-operations.md) for provenance and update checks.
 
 Install the complete folder. Keep private audit notes, project files and local settings outside it. A Klai Studio account is needed for building or testing an app. A reference review can use the bundled guidance.
 
