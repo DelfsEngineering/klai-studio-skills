@@ -73,54 +73,47 @@ The doc's lists name 8 slots: `onAppLoad`, `onDeployPost`, `onFormLoad`, `onBefo
 
 ## Canonical hook template
 
-Use this shape for every hook type in the inventory above. Fill each part from that type's inventory row and its details. These are typical patterns, not mandates. Keep the `$$BF_*` names as written.
+Use this shape for every hook type in the inventory above. Fill each part from that type's inventory row and its details. These are typical patterns, not mandates. Keep the `$$BF_*` names as written. A handoff to a utility script is optional; it is not a required step in this shape.
 
-### Trigger
+### Doc block
 
-- Confirm which of the 23 types is firing, and that this run is supposed to handle it.
-- **Script-gateway hooks:** Klai calls the single dispatcher. The helper routes to the script for that hook and hook set. The client never calls a per-hook FileMaker script by name. Common sets hold app-wide hooks; scoped sets hold page hooks. Honour documented skip switches and enable flags for that type (`_onFormRequest=0`, "Enable onFormRequest Hook", and the same idea for any other type that documents a skip or enable).
-- **Client lifecycle slots:** the trigger is the named-action array on the site, page or component. FileMaker runs only if one of those actions is `runUtilityHook`. `runUtilityHook` is a browser-side action, not a FileMaker hook. The server-side script that then runs is `onUtility` in the page's hook set, unless `options.hookSetName` overrides it.
-- **Status probes:** diagnostics run the dispatcher through the Data API. They prove the path. Do not hang business work on a probe.
-- Page load order stays as documented: server `onFormRequest` (when enabled) runs first; its returned actions queue before client `onFormLoad`.
+Start the hook with a short doc block that states the hook's purpose: which inventory type it is, when it fires, and what it is for. Keep the purpose generic. Do not put credentials, customer names, or private names in the doc block.
 
-### Guard clauses
+### Prove ownership from `$$BF_User`
 
-Stop before the work when a required check fails. Use the guard loop in data-access-patterns.md: queue the UI message on `$$BF_Actions` when that hook type returns actions, then exit.
+- `$$BF_User` is the verified user the server attaches before the hook runs. That global is the source of truth for identity.
+- Never take identity, owner, or organisation from browser input: not from the page model, not from `$$BF_Query`, and not from values the client put in the payload.
+- Resolve the caller from `$$BF_User`, then prove the caller may see or change the record. Ownership techniques are in data-access-patterns.md.
+- If this hook type can run with no signed-in user, do not return owned records.
 
-- Confirm the gateway class for this type: anonymous-safe, signed-in user required, or server-only. Do not treat a server-only hook as a browser call.
-- When the type needs a user, read identity from `$$BF_User`. The server attaches the verified user. Do not take identity from the client payload, the page model, or a query value the browser can edit.
-- Require the inputs this type needs (record id, field value, `options.type`, endpoint, and so on). A missing required input is a failed guard, not a guess.
-- Before reading or writing a business record, apply the ownership checks in data-access-patterns.md. A page-load check does not cover a later write.
-- Keep the script inside the documented timeout for that call (20 seconds for most hooks; 30 seconds for user create). There is no retry after the limit.
-- If you cannot see the FileMaker scripts, write the handoff contract (inputs, outputs, errors). Do not invent script steps.
+### Business rules
 
-### Utility hook call
+- Apply the rules this hook type needs after ownership is proved: required inputs, privilege or plan, and the type's own allow or refuse rule.
+- Exit through the single-loop error trapping already documented in data-access-patterns.md (the guard loop). A failed check queues the UI message on `$$BF_Actions` when that type returns actions, then exits the loop.
+- Check subscript results the same way. The script result is not the UI channel.
 
-- **Lifecycle slot that needs FileMaker:** queue `runUtilityHook` with the `options` the server hook expects. Put browser-only work in the action array and leave FileMaker out of it. Site-wide named actions that must land on a scoped set pass `options.hookSetName`.
-- **Script-gateway hook:** keep the handler thin. Read the payload, then `Perform Script` the utility that does the work. `onFormRequest` loads the model. `onUtility` reads `options.type` from `$$BF_Payload` (`data.hookPackage.options.type`) and hands off. Other gateway types hand off the same way after their guards.
-- Pass only the model keys the utility needs (`modelFilterKeys` on the browser call). Leave full schema off unless the script needs page or schema context.
-- The utility does the read, write, or domain check. The hook does not become a second copy of that work. CRUD, when used, is called from the utility (see the hook-to-utility-to-CRUD flow below).
+### Retrieve data
 
-### Response
-
-Return only what this hook type documents. The client applies that result.
-
-- **Script-gateway hooks:** deliver data and UI through `$$BF_Model`, `$$BF_App` and `$$BF_Actions`, not through the exit result, except where a type documents otherwise (uploads return `files` on the model and in the exit result; the API callback uses its own envelope). Prefer changing `$$BF_Model` key by key so client-only keys survive. Merge is the default.
-- Queue UI work with the helper `BF_SetAction...` functions. The script result is not the UI channel.
-- **Lifecycle slots:** the action array is the response. If a `runUtilityHook` ran, returned model, app and actions join that same thread. `nonBlocking` lets later actions continue; the utility call itself still finishes first.
-- **Status probes:** return pass or fail evidence only.
-- Match the type's documented return: for example `validation.error`, `allowTabChange`, `model.createUser`, `response.urls`, or no returned actions on `onComplete` meaning go to `/`. After a change that affects rendered data, verify through the normal app flow, not only the raw FileMaker output.
+- When the hook returns record data, read it from an `asJSON` calculation (or a related `asJSON` field). Prefer that prepared JSON over hand-building the response.
+- Return only the fields the front end needs for this hook. Do not send unused columns or another owner's rows.
+- Put the result on `$$BF_Model` or `$$BF_App` as that hook type documents, key by key when the model is merged.
 
 ```txt
-on hook:
-  confirm the trigger (type, hook set, enable or skip)
-  guard: gateway class, verified user when required, required inputs, ownership
-  if this is a lifecycle slot and FileMaker is needed:
-    queue runUtilityHook with the options the server hook expects
-  if this is a script-gateway hook:
-    Perform Script [ "<utility script>" ]
-  write the documented response for this type
-  Exit Script
+# <hook type>: <purpose>
+Set Variable [ $caller ; <owner for $$BF_User> ]
+Loop
+  If [ IsEmpty ( $caller ) or <caller does not own the record> ]
+    Set Variable [ $$BF_Actions ; BF_SetAction_showModal ( "error" ; "You do not own this record" ) ]
+    Exit Loop If [ 1 ]
+  End If
+  If [ <business rule failed> ]
+    Set Variable [ $$BF_Actions ; BF_SetAction_showModal ( "error" ; "<reason>" ) ]
+    Exit Loop If [ 1 ]
+  End If
+  Set Variable [ $row ; <Table>::asJSON ]
+  Set Variable [ $$BF_Model ; JSONSetElement ( $$BF_Model ; "<modelKey>" ; <only the fields the front end needs> ; JSONObject ) ]
+  Exit Loop If [ 1 ]
+End Loop
 ```
 
 ## Hook-to-utility-to-CRUD flow
