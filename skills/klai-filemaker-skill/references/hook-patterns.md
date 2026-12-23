@@ -73,7 +73,7 @@ The doc's lists name 8 slots: `onAppLoad`, `onDeployPost`, `onFormLoad`, `onBefo
 
 ## Canonical hook template
 
-Use this shape for every hook type in the inventory above. Fill each part from that type's inventory row and its details. These are typical patterns, not mandates. Keep the `$$BF_*` names as written. A handoff to a utility script is optional; it is not a required step in this shape.
+Use this shape for every hook type in the inventory above. Fill each part from that type's inventory row and its details. These are typical patterns, not mandates. Keep the `$$BF_*` names as written.
 
 ### Doc block
 
