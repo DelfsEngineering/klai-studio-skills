@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+'use strict';
+
+// Notice-only daily version check. Never updates skill files.
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const SKILL_DIR = path.resolve(__dirname, '..');
+const VERSION_URL =
+  process.env.KLAI_UPDATE_VERSION_URL ||
+  'https://raw.githubusercontent.com/DelfsEngineering/klai-studio-skills/main/skills/klai-filemaker-skill/VERSION';
+const STATE_PATH = path.join(
+  os.homedir(),
+  '.klai-skills',
+  'klai-filemaker-skill-update.json'
+);
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * DAY_MS;
+const FETCH_TIMEOUT_MS = 3000;
+
+function readInstalledVersion() {
+  const versionFile = path.join(SKILL_DIR, 'VERSION');
+  if (!fs.existsSync(versionFile)) {
+    return { error: 'VERSION file missing from skill install.' };
+  }
+  const value = fs.readFileSync(versionFile, 'utf8').trim();
+  if (!value) {
+    return { error: 'VERSION file empty in skill install.' };
+  }
+  return { version: value };
+}
+
+function parseVersion(value) {
+  return String(value || '0')
+    .trim()
+    .split('.')
+    .map((part) => {
+      const n = parseInt(part, 10);
+      return Number.isFinite(n) ? n : 0;
+    });
+}
+
+function isNewer(remote, local) {
+  const a = parseVersion(remote);
+  const b = parseVersion(local);
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    const left = a[i] || 0;
+    const right = b[i] || 0;
+    if (left > right) return true;
+    if (left < right) return false;
+  }
+  return false;
+}
+
+function readState() {
+  try {
+    return JSON.parse(fs.readFileSync(STATE_PATH, 'utf8'));
+  } catch (_err) {
+    return {};
+  }
+}
+
+function writeState(state) {
+  fs.mkdirSync(path.dirname(STATE_PATH), { recursive: true });
+  fs.writeFileSync(STATE_PATH, JSON.stringify(state, null, 2) + '\n');
+}
+
+function parseTime(value) {
+  if (!value) return 0;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+async function fetchPublishedVersion() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(VERSION_URL, { signal: controller.signal });
+    if (!response.ok) return null;
+    const text = (await response.text()).trim();
+    return text || null;
+  } catch (_err) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function noticeText(latest) {
+  return (
+    'UPDATE_AVAILABLE: A newer version of this skill is available (v' +
+    latest +
+    '). Mention this once and ask the user whether to update later. Do not update in this turn. Update only later, after the user asks in their own words.'
+  );
+}
+
+async function main() {
+  if (process.env.KLAI_NO_UPDATE_CHECK) {
+    return;
+  }
+
+  const installedResult = readInstalledVersion();
+  if (installedResult.error) {
+    process.stdout.write(installedResult.error + '\n');
+    return;
+  }
+  const installed = installedResult.version;
+  const state = readState();
+  const now = Date.now();
+  const lastCheck = parseTime(state.lastCheck);
+  let latest = state.latestVersion || null;
+
+  if (!lastCheck || now - lastCheck >= DAY_MS) {
+    const published = await fetchPublishedVersion();
+    state.lastCheck = new Date(now).toISOString();
+    if (published) {
+      latest = published;
+      state.latestVersion = published;
+    }
+    writeState(state);
+  }
+
+  if (!latest || !isNewer(latest, installed)) {
+    return;
+  }
+
+  const notifiedAt = parseTime(state.notifiedAt);
+  const alreadyNotified =
+    state.notifiedVersion === latest && notifiedAt && now - notifiedAt < WEEK_MS;
+  if (alreadyNotified) {
+    return;
+  }
+
+  process.stdout.write(noticeText(latest) + '\n');
+  state.notifiedVersion = latest;
+  state.notifiedAt = new Date(now).toISOString();
+  writeState(state);
+}
+
+main().catch(() => {
+  process.exitCode = 0;
+});

@@ -12,10 +12,10 @@ How this skill keeps itself current and records progress, as opposed to what it 
 
 Notify only. Never auto-update, and never rewrite skill files during a session.
 
-- **Mechanism:** markdown-only, no binary or shell wrapper. Fetch the raw `VERSION` from `main` (https://raw.githubusercontent.com/DelfsEngineering/klai-studio-skills/main/skills/klai-filemaker-skill/VERSION). Compare it with the bundled `VERSION`; `SKILL.md` frontmatter `version` holds the same value.
+- **Mechanism:** run the bundled `scripts/check-update` program. It reads the installed `VERSION` (`SKILL.md` frontmatter `version` holds the same value), fetches the raw `VERSION` from `main` (https://raw.githubusercontent.com/DelfsEngineering/klai-studio-skills/main/skills/klai-filemaker-skill/VERSION), and compares the two. The program never updates files.
 - **Throttle:** at most once a day. State file `~/.klai-skills/klai-filemaker-skill-update.json` with `lastCheck`, `latestVersion`, `notifiedVersion`, `notifiedAt`. Write `lastCheck` even when the fetch fails or times out: use a short timeout, then carry on silently. Optionally mention the same version at most once a week.
 - **Compare:** dotted numeric semver, missing parts count as 0. Say something only when the remote version is greater.
-- **Notice:** one sentence, for example "A newer klai-filemaker-skill (vX) is available. Update the installed copy later." Update only if the user asks in a later turn.
+- **Notice:** when the program prints `UPDATE_AVAILABLE`, ask once. Mention that a newer version is available, then ask whether to update later. Notice only: do not update in that same turn. Update only later, after the user asks in their own words.
 - **Opt-out:** set `KLAI_NO_UPDATE_CHECK`.
 
 ## Checkbox progress record
