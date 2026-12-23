@@ -6,9 +6,9 @@ How a request travels from the Klai Studio front end to FileMaker and what comes
 
 - `runUtilityHook` is a browser-side action, not a FileMaker hook. The browser packages a payload; the server-side `onUtility` script in the page's hook set runs in FileMaker.
 - FileMaker can return `model`, `app`, `actions`, and `pages` / `form` updates. Returned actions are inserted back into the active action thread.
-- Two meanings of "hook". **Server hooks**: Klai calls your FileMaker script. **Lifecycle hooks** (`onAppLoad`, `onFormLoad`, component hooks): client-side named actions that call FileMaker only if one of their actions is `runUtilityHook`.
+- Two meanings of "hook". **Server hooks**: Klai calls your FileMaker script. **Lifecycle hooks** (`onAppLoad`, `onFormLoad`): client-side named actions that call FileMaker only if one of their actions is `runUtilityHook`. Component lifecycle names (`onBeforeMount`, `onMount`, `onUpdated`, `onBeforeDestroy`, `onDestroyed`) are events, not FileMaker hooks.
 - Script, form, user and authentication calls have a 20-second client timeout before Klai treats the hook as failed (user create: 30 s). Since base code v2.1 an HTTP 408 timeout is a warning only.
-- Common hook sets hold app-wide hooks (login, registration, auth notices, API callback). Scoped hook sets hold page hooks (`onUtility`, `onFormRequest`, wizard hooks, field validation).
+- Common hook sets hold app-wide hooks (login, registration, auth notices, API callback). Scoped hook sets hold page hooks (`onUtility`, `onFormRequest`). `onTabChange` and `onComplete` are deprecated wizard hooks.
 - The client never calls a per-hook FileMaker script by name. Every hook goes to one dispatcher script; the helper file then routes to the script for that hook and hook set. The server adds the verified user and request context first, so identity comes from the server, not the client payload.
 - Page load order: `onFormRequest` (server, only when enabled on the page) runs first; its returned actions are queued before `onFormLoad` (client), which runs after the page load applies those result actions.
 
@@ -44,7 +44,7 @@ For example, a billing page sends `runUtilityHook` with `options.type` set to `l
 - `requestHook` in public docs means "don't reuse the cached form-definition shortcut". It is not `onFormRequest`; don't treat them as the same switch.
 - Using `options.model` or `modelFilterKeys` marks the request for merge behaviour on return.
 - Named actions live on the page (`$.form.namedActions`) or site-wide (`$.content.namedActions`). Page level is checked first, then site-wide.
-- `runOnCompleteHook` runs the completion flow and waits. On wizard pages the server hook is `onComplete`. If `wizardOnComplete_actions` is set, those client actions run instead; call a utility hook yourself for server work.
+- `runOnCompleteHook` runs the completion flow and waits. On wizard pages the deprecated server hook is `onComplete`. If `wizardOnComplete_actions` is set, those client actions run instead; call a utility hook yourself for server work.
 
 ## Hook set name
 

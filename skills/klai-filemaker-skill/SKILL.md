@@ -34,7 +34,7 @@ A = scope and entry mode agreed. B = every hook backed by a loaded pattern file,
 | references/core-concepts.md | **MUST READ before building** (Gate B); how hooks reach FileMaker; sources |
 | references/setup.md | Configuring the Helper and business file accounts, installing the integration, or generating an additional hook set |
 | references/data-modeling.md | Designing tables, selectors or JSON fields |
-| references/hook-patterns.md | Planning or building any hook (Gate B); all 23 hook types |
+| references/hook-patterns.md | Planning or building any hook (Gate B); 12 FileMaker hooks in use, plus 2 deprecated |
 | references/data-access-patterns.md | Reading or writing data, privileges, guards |
 | references/app-scenarios.md | Choosing Greenfield or Legacy, scoping |
 | references/reference-artifacts.md | Need a template, signature or example |

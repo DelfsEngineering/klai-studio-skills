@@ -1,51 +1,68 @@
 # Hook patterns
 
-The 23 observed hook types and the proven flows built on them. Every hook a run uses must be backed by this file (Gate B). Don't invent hooks; unknown hook names can pass through, but only the names below were observed.
+The FileMaker hooks in use, two deprecated hooks still listed, and the proven flows built on them. Every hook a run uses must be backed by this file (Gate B). Don't invent hooks; unknown hook names can pass through, but only the names below are FileMaker hooks.
 
 Naming convention: the `$$BF_*` variable names used here are the standard, canonical names for this convention; keep them as written and do not rename or strip them.
 
 ## Hook inventory
 
-23 hooks: 14 script-gateway hooks, 7 client lifecycle slots, 2 status probes.
+12 FileMaker hooks in use: 10 script-gateway hooks and 2 client lifecycle hooks. Two further hooks are deprecated and stay listed as deprecated. Component events, front-end named actions, and the connection diagnostic tool are not hooks.
 
-**Script-gateway hooks (14)** all run the single dispatcher script in FileMaker.
+**Script-gateway hooks (10)** all run the single dispatcher script in FileMaker.
 
 | Hook | When it fires | Typical use |
 |---|---|---|
 | `onFormRequest` | Page load, when enabled on the page. Skipped with query `_onFormRequest=0`; server-rendered page fetches don't set that skip. Auth runs first | Fill `$$BF_Model` for the page; refuse the page (ownership, plan). An error code fails the load |
-| Field validation | A field with an `fmsHook` validator, debounced 500 ms | Return `validation.error` messages for one field |
-| Data fetch | A client data-fetch event on the page | Return `data` for the page |
-| `onTabChange` | Wizard tab change, when server validation is on | Allow or block the tab with `allowTabChange` |
 | `onUtility` | The `runUtilityHook` action | Page actions: save, delete, refresh, branch on `options.type` |
-| `onComplete` | `runOnCompleteHook`, after client validation | Finish a wizard; returned actions run, no actions means go to `/` |
 | `onBeforeRegistration` | Before a new user record is created (password signup or new OAuth user). Returning sign-ins and internal creates skip it | Allow or block signup with `model.createUser` |
 | `onRegistration` | After the user is created and verification sent | Post-signup logic; failure does not delete the user |
-| `onLogin` | After a successful login (standard or OAuth) | App flags, role-based actions, redirect override |
+| `onLogin` (server) | After a successful login (standard or OAuth) | App flags, role-based actions, redirect override |
 | `onAuthNotifier` | Server auth-mail notifier; trusted server only | Send verification, reset and magic-link mail by `type` |
 | `onApiCall` | Any method on `/api*`; trusted server only | External callbacks, data endpoints, entry links |
 | Message received | Realtime channel `receive` and `listen` modes; trusted server only | React to a channel message |
 | `onSiteMap` | `GET /sitemap.xml` | Add dynamic clean URLs to the sitemap |
 | AI assistant tool | Assistant or MCP tool calls; trusted server only. Semantic search doesn't use this hook | Run a named tool; function name is inside the payload |
 
-**Client lifecycle slots (doc count 7; see the note below the table).** Action arrays on the site, page or component. They call FileMaker only if an action is `runUtilityHook`.
+**Client lifecycle hooks (2).** Action arrays on the site or page. They call FileMaker only if an action is `runUtilityHook`.
 
 | Hook | When it fires | Typical use |
 |---|---|---|
 | `onAppLoad` | After the site loads (skipped with `_onAppLoad=0`) | App-wide start-up actions |
 | `onFormLoad` | After the page load applies returned actions; also on hydration | Auth actions such as `authVerify` or token login; start-up utility call |
-| `onLogin` (client slot) | After login success | Browser-side UI or state work; separate from the server `onLogin` |
-| `onBeforeMount` | Just before a custom component renders | Prepare the component |
-| `onMount` | After the before-mount slot finishes | Start the component |
-| `onUpdated` / `onBeforeDestroy` / `onDestroyed` | Component update and removal | Component clean-up |
 
-The doc's lists name 8 slots: `onAppLoad`, `onDeployPost`, `onFormLoad`, `onBeforeMount`, `onMount`, `onUpdated`, `onBeforeDestroy`, `onDestroyed` (the public lifecycle list). The observed table has the client `onLogin` slot in place of `onDeployPost`. The doc's count of 7 doesn't match either of its own lists.
+**Deprecated hooks (2).** Still listed. Do not treat them as current hooks for new work.
 
-**Status probes (2).** Diagnostics that run the dispatcher through the Data API.
-
-| Hook | When it fires | Typical use |
+| Hook | Status | Notes |
 |---|---|---|
-| End-to-end probe | A diagnostics status check; runs only when the gateway is the FileMaker Data API; 15 s default timeout | Pass or fail evidence: HTTP code and script error |
-| Helper-to-business connection probe | A status check of helper-to-business connectivity; FileMaker Data API gateway only | Confirm the two files can reach each other |
+| `onTabChange` | Deprecated | Wizard tab change, when server validation is on. Agents can build their own custom check instead |
+| `onComplete` | Deprecated | `runOnCompleteHook`, after client validation. Finish a wizard; returned actions run, no actions means go to `/` |
+
+## Component lifecycle events
+
+These are events and reserved named action names for custom components. They are not FileMaker hooks and they are not in the hook count.
+
+| Event | When it fires | Typical use |
+|---|---|---|
+| `onBeforeMount` | Just before a custom component renders | Prepare the component |
+| `onMount` | After the before-mount event finishes | Start the component |
+| `onUpdated` | Component update | React to an update |
+| `onBeforeDestroy` | Just before a custom component is removed | Prepare clean-up |
+| `onDestroyed` | After a custom component is removed | Component clean-up |
+
+## Front-end named actions
+
+These are front-end named actions, not FileMaker hooks.
+
+| Named action | When it fires | Typical use |
+|---|---|---|
+| `onDeployPost` | After a deploy | Front-end work after deploy; without a handler the client shows a refresh banner |
+| `onLogin` (client) | After login success | Browser-side UI or state work |
+
+The server `onLogin` FileMaker hook and the client `onLogin` named action both exist and are separate. Don't assume an order between them. Use the server hook for FileMaker logic and the named action for browser work.
+
+## Connection diagnostic tool
+
+The Helper-to-business connection probe is a status and diagnostic tool for checking connections. It is not a FileMaker hook and it is not in the hook count. It confirms the helper file and the business file can reach each other.
 
 **Behaviour notes**
 - No logout hook. Logout signs out, then the current action continues.
@@ -59,17 +76,17 @@ The doc's lists name 8 slots: `onAppLoad`, `onDeployPost`, `onFormLoad`, `onBefo
 ## Hook details by type
 
 - **`onFormRequest`:** fires after auth and cache hooks when enabled. A `data.code` in the result fails the load. The client won't serve its cached copy when the hook is on. Returned actions queue before `onFormLoad`.
-- **`onLogin`:** server hook after authentication, with only `{ query }` in the payload; identity comes from the session. It can load flags, return role-based actions, or override the destination. Failures map to error 10157 (OAuth: 10158). The client `onLogin` named action (`site.content.namedActions.onLogin`) is separate; use the server hook for FileMaker logic and the named action for browser work.
+- **`onLogin` (server):** FileMaker hook after authentication, with only `{ query }` in the payload; identity comes from the session. It can load flags, return role-based actions, or override the destination. Failures map to error 10157 (OAuth: 10158). The client `onLogin` named action (`site.content.namedActions.onLogin`) also exists and is separate; use the server hook for FileMaker logic and the named action for browser work.
 - **`onBeforeRegistration`:** `model.createUser` true allows, false blocks (the sign-up page shows "User not authorized to register"). A missing hook allows signup. For a new OAuth user read `email`, `nameFirst`, `nameLast` from `$$BF_User` (registration input, not yet a signed-in user). It is separate from the helper file's "Auto Enable User Accounts", which only decides whether a new user can sign in.
 - **`onRegistration`:** runs in the same sign-up request, so a long script delays the response (the browser allows 30 seconds). Payload: `data.user` (the new record; the helper replaces it with the users table's `asJSON`), `data.model` (sign-up page model without passwords), `data.form`, `data.pages`, `data.query`. Returned actions join the sign-up thread; none means the browser goes to the dashboard. An error leaves the user in place and stops the thread.
 - **`onAuthNotifier`:** the verification mail sent at registration also carries `data.model`; later resends, resets and magic links don't.
 - **`onApiCall`:** the endpoint is `/api*`; GET, POST, PUT, PATCH and DELETE; text, JSON and XML bodies. Structure a multi-endpoint API as a versioned dispatcher script that parses the endpoint and calls one script per endpoint; each endpoint gathers data and formats the response rather than holding business logic, and logs at its head. Rough capacity: about 20 concurrent calls or 1800 calls a minute, depending on the server. The envelope is in reference-artifacts.md.
 - **`onSiteMap`:** return `response.urls`, each with `loc` (must start with `/`) and optional `lastmod`. A missing or malformed hook falls back to the static sitemap; the result is cached for an hour.
-- **Field validation:** set `validation.error` to pass messages back; `$validation` holds `value`, `field`, `model` and `error`; `$actions` can inject workflow changes. An error code alerts and returns false.
-- **`onComplete`:** wizard pages only. If `wizardOnComplete_actions` is set, those client actions replace the hook.
+- **`onTabChange` (deprecated):** wizard pages only. Agents can build their own custom check instead. If client-side validation fails, this deprecated hook does not run.
+- **`onComplete` (deprecated):** wizard pages only. If `wizardOnComplete_actions` is set, those client actions replace the hook.
 - **Message received:** `receive` is awaited but its return value isn't applied; `listen` isn't awaited. Authenticated join, leave and send go through helper scripts.
 - **AI assistant tool:** the function name is inside the payload, not the script name. `nonBlocking: true` returns to the model at once.
-- **`onDeployPost`:** payload carries `source`, `reason`, `deployedAt`, `version`, `note`, `idEnvironment`, `idApp`. Without a handler the client shows a refresh banner.
+- **`onDeployPost`:** front-end named action, not a FileMaker hook. Payload carries `source`, `reason`, `deployedAt`, `version`, `note`, `idEnvironment`, `idApp`. Without a handler the client shows a refresh banner.
 
 ## Canonical hook template
 
@@ -137,8 +154,9 @@ on hook:
 
 ## Tab-change gate
 
+- `onTabChange` is deprecated. Agents can build their own custom check instead.
 - `onTabChange` sets `allowTabChange` on `$$BF_State`. False keeps the user on the current tab.
-- If client-side validation fails, the server hook does not run.
+- If client-side validation fails, the deprecated hook does not run.
 
 ```txt
 Set Variable [ $$BF_State ; JSONSetElement ( $$BF_State ; "allowTabChange" ; True ; JSONBoolean ) ]
