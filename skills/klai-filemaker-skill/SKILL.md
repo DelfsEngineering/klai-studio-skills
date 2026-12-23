@@ -17,8 +17,9 @@ Ask: "New app or existing FileMaker file?" Then apply this rule:
 2. **Legacy pipeline:** real production data, active scripts or dependent workflows.
 3. **Unsure:** ask whether anyone relies on the file today. Never infer the mode; record the answer in the run record.
 4. **Account needed:** the user needs a Klai Studio client account. If they do not have one, they can sign up for free at [www.klai.studio](https://www.klai.studio).
-## Report friction
+## Report friction or a documentation gap
 While using this skill you MUST call the Klai Studio MCP `report_issue` tool whenever you hit friction, confusion, missing documentation or unexpected behaviour. Say what the friction was and why it mattered; this feedback loop improves the skill.
+If the skill, or one of its references, does not cover something you needed, report that as a documentation gap with the same `report_issue` tool. Say what is missing and where it was needed (which step or reference). This applies on every run, not only while troubleshooting. Keep the report generic: no credentials, customer data or private names.
 ## Every run (the first two run silently, alongside the first question)
 - **Fetch from main.** Fetch this SKILL.md from `main`; the fetched copy governs the run. Record its commit.
 - **Update check.** The first-step `scripts/check-update` run is the check (details in `references/skill-operations.md`). Do not run a separate manual version comparison.
