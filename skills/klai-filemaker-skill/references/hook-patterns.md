@@ -6,9 +6,9 @@ Naming convention: the `$$BF_*` variable names used here are the standard, canon
 
 ## Hook inventory
 
-12 FileMaker hooks in use: 10 script-gateway hooks and 2 client lifecycle hooks. Two further hooks are deprecated and stay listed as deprecated. Component events, front-end named actions, and the connection diagnostic tool are not hooks.
+11 FileMaker hooks in use: 9 script-gateway hooks and 2 client lifecycle hooks. Two further hooks are deprecated and stay listed as deprecated. Component events, front-end named actions, the connection diagnostic tool, and the internal AI tool are not hooks.
 
-**Script-gateway hooks (10)** all run the single dispatcher script in FileMaker.
+**Script-gateway hooks (9)** all run the single dispatcher script in FileMaker.
 
 | Hook | When it fires | Typical use |
 |---|---|---|
@@ -21,7 +21,6 @@ Naming convention: the `$$BF_*` variable names used here are the standard, canon
 | `onApiCall` | Any method on `/api*`; trusted server only | External callbacks, data endpoints, entry links |
 | Message received | Realtime channel `receive` and `listen` modes; trusted server only | React to a channel message |
 | `onSiteMap` | `GET /sitemap.xml` | Add dynamic clean URLs to the sitemap |
-| AI assistant tool | Assistant or MCP tool calls; trusted server only. Semantic search doesn't use this hook | Run a named tool; function name is inside the payload |
 
 **Client lifecycle hooks (2).** Action arrays on the site or page. They call FileMaker only if an action is `runUtilityHook`.
 
@@ -39,7 +38,7 @@ Naming convention: the `$$BF_*` variable names used here are the standard, canon
 
 ## Hook-type selection
 
-One row for each of the 12 FileMaker hooks in use. Cells use only what this skill already documents. A return that is not documented is "Not yet documented".
+One row for each of the 11 FileMaker hooks in use. Cells use only what this skill already documents. A return that is not documented is "Not yet documented".
 
 | Hook | When to use it | What triggers it | What it returns |
 |---|---|---|---|
@@ -52,7 +51,6 @@ One row for each of the 12 FileMaker hooks in use. Cells use only what this skil
 | `onApiCall` | External callbacks, data endpoints, or entry links. Authenticate the HTTP caller in the hook | Any method on `/api*`; trusted server only | `$response` body. `$contentType` is `json` (default), `xml`, `text`, or `html`. `$statusCode` and `$headers` are optional. Slow work: return a token or status |
 | Message received | React to a channel message | Realtime channel `receive` and `listen` modes; trusted server only | `receive` is awaited but its return value isn't applied; `listen` isn't awaited. Return shape: Not yet documented |
 | `onSiteMap` | Add dynamic clean URLs to the sitemap | `GET /sitemap.xml` | `response.urls`, each with `loc` (must start with `/`) and optional `lastmod`. A missing or malformed hook falls back to the static sitemap |
-| AI assistant tool | Run a named tool. Semantic search doesn't use this hook | Assistant or MCP tool calls; trusted server only. Function name is inside the payload | `nonBlocking: true` returns to the model at once. Return shape: Not yet documented |
 | `onAppLoad` | App-wide start-up actions | After the site loads (skipped with `_onAppLoad=0`) | Client action array. FileMaker is called only if an action is `runUtilityHook` |
 | `onFormLoad` | Auth actions such as `authVerify` or token login; start-up utility call | After the page load applies returned actions; also on hydration | Client action array. FileMaker is called only if an action is `runUtilityHook` |
 
@@ -83,13 +81,17 @@ The server `onLogin` FileMaker hook and the client `onLogin` named action both e
 
 The Helper-to-business connection probe is a status and diagnostic tool for checking connections. It is not a FileMaker hook and it is not in the hook count. It confirms the helper file and the business file can reach each other.
 
+## Internal AI tool
+
+The AI assistant tool is an internal AI tool, not a FileMaker hook, and it is not in the hook count. Assistant or MCP tool calls use it; trusted server only. Semantic search doesn't use this tool. The function name is inside the payload, not the script name. `nonBlocking: true` returns to the model at once. Return shape: Not yet documented.
+
 **Behaviour notes**
 - No logout hook. Logout signs out, then the current action continues.
 - Registration is two hooks with different policies: only `createUser === false` blocks signup (a missing hook, error or other value allows it); a failed `onRegistration` does not roll back the user.
 - `onLogin` redirect order: a returned path action, then the `?redirect` query, then `/`. Only return a path to override.
 - The login hook is separate from the client `onLogin` named action; don't assume an order between them.
 - No script-call retry after the 20-second limit; user create allows 30 seconds because it also runs registration.
-- Gateway classes: anonymous-safe hooks; hooks that need a signed-in user (including login); hooks only the server may call (auth notifier, message received, AI assistant tool, API callback). Unknown hook names are allowed with a warning, so no list of custom names exists.
+- Gateway classes: anonymous-safe hooks; hooks that need a signed-in user (including login); hooks only the server may call (auth notifier, message received, API callback). The internal AI tool is also trusted-server only and is not a FileMaker hook. Unknown hook names are allowed with a warning, so no list of custom names exists.
 - Each hook set is a script folder: scoped sets hold `onUtility` and, when enabled, `onFormRequest`; the helper file resolves the folder from `hookSetName` and the common hook-set name. Script names beyond that: Not yet documented.
 
 ## Hook details by type
@@ -104,7 +106,6 @@ The Helper-to-business connection probe is a status and diagnostic tool for chec
 - **`onTabChange` (deprecated):** wizard pages only. Agents can build their own custom check instead. If client-side validation fails, this deprecated hook does not run.
 - **`onComplete` (deprecated):** wizard pages only. If `wizardOnComplete_actions` is set, those client actions replace the hook.
 - **Message received:** `receive` is awaited but its return value isn't applied; `listen` isn't awaited. Authenticated join, leave and send go through helper scripts.
-- **AI assistant tool:** the function name is inside the payload, not the script name. `nonBlocking: true` returns to the model at once.
 - **`onDeployPost`:** front-end named action, not a FileMaker hook. Payload carries `source`, `reason`, `deployedAt`, `version`, `note`, `idEnvironment`, `idApp`. Without a handler the client shows a refresh banner.
 
 ## Canonical hook template
@@ -152,24 +153,76 @@ Loop
 End Loop
 ```
 
-## Hook-to-utility-to-CRUD flow
+## Hook work and `runUtilityHook` routing
 
-These are typical patterns, not mandates.
+These are typical patterns, not mandates. Align each hook with the four-part canonical template: doc block, prove ownership from `$$BF_User`, business rules with the single-loop guard, retrieve data via `asJSON`.
 
-- A hook such as `onFormRequest` or `onLogin` is the entry point. It hands off to a utility script instead of doing the work.
-- **Refresh:** type `refresh` calls the `onFormRequest` logic. The page shows its existing data at once while the hook re-runs in the background.
-- **Save:** type `save` jumps to a utility script in a helper script folder. It validates ownership and access (not JSON schema), then calls the universal CRUD to update only the right fields.
-- The universal CRUD is optional but fast and tidy (see data-access-patterns.md).
-- End to end: a button runs `runUtilityHook` with `type: "save"` and the `modelFilterKeys` it needs. Klai attaches the verified user and sends it to the dispatcher, which routes to `onUtility` in the page's hook set. `onUtility` reads the type, branches, and jumps to the utility script. The utility script validates ownership and access, then calls `<CRUD script>` with `table` and `object` to update only the appropriate fields. The client applies whatever the hook returns: model merge and queued actions.
+- `runUtilityHook` is a browser-side action, not a FileMaker hook. A button can run it with `type: "save"` and the `modelFilterKeys` it needs. Klai attaches the verified user and sends the call to the dispatcher, which routes to `onUtility` in the page's hook set.
+- `onUtility` reads `options.type` from `$$BF_Payload` (`data.hookPackage.options.type`) and applies that hook's own work in the four-part shape. The client applies whatever the hook returns: model merge and queued actions.
+- **Refresh:** type `refresh` re-runs the `onFormRequest` logic. The page shows its existing data at once while that logic re-runs in the background.
+- **Save:** type `save` proves ownership from `$$BF_User` and applies the business rules in the guard loop, then writes only the right fields. The universal CRUD is optional but fast and tidy (see data-access-patterns.md). It takes `table` and `object` and updates only the fields present.
+- Retrieve returned record data from an `asJSON` calculation (or a related `asJSON` field), and put it on `$$BF_Model` or `$$BF_App`.
 
 ```txt
-on hook:
+onUtility:
+  read options.type from $$BF_Payload
+  prove ownership from $$BF_User
+  apply business rules in the single-loop guard
   if type is "refresh": show existing data now; re-run the onFormRequest logic
-  if type is "save":
-    jump to <utility script> in <helper folder>
-    validate ownership and access
-    call <CRUD script> to update only the right fields
+  if type is "save": update only the right fields; retrieve via asJSON
 ```
+
+## onUtility branching
+
+`onUtility` branches on `options.type`. Read the type from `$$BF_Payload` at `data.hookPackage.options.type`. `options.type` is a conventional branch key; any name works. These rules use only what this skill already documents.
+
+| `options.type` | What the skill documents |
+|---|---|
+| `save` | Check ownership, then write only the changed fields. The universal CRUD takes `table` and the model slot as `object`, and writes only the fields present. A failed check queues an alert or modal on `$$BF_Actions` |
+| `delete` | Repeat the ownership check on delete. A similar script to the universal CRUD handles delete. Exact delete steps beyond that: Not yet documented |
+| `refresh` | Re-run the `onFormRequest` logic. The page shows its existing data at once while that logic re-runs in the background |
+| `load` | A documented call uses `"type": "load"`. The handler loads authorized rows and sets the returned model |
+| Other types | Custom operations such as `calculateTotal` are documented as other `options.type` values. Upload calls use `getSignedURL` or `uploadHandler`. Branch details for a type this skill does not describe: Not yet documented |
+
+Apply the four-part canonical template on each branch: doc block, prove ownership from `$$BF_User`, business rules with the single-loop guard, retrieve data via `asJSON`. The client applies the model merge and queued actions the hook returns.
+
+## Failure responses
+
+One row for each of the 11 FileMaker hooks in use. Only documented failure behaviour is filled. Where the skill does not document how a failure is reported, the cell says "Not yet documented".
+
+| Hook | How a failure is reported |
+|---|---|
+| `onFormRequest` | An error code fails the load. A `data.code` in the result fails the load. An ownership or plan refuse can queue a modal on `$$BF_Actions` |
+| `onUtility` | A failed check queues a modal or alert on `$$BF_Actions`. The script result is not the UI channel. Other user-facing failure text: Not yet documented |
+| `onBeforeRegistration` | `model.createUser` false blocks signup; the sign-up page shows "User not authorized to register". A missing hook, error, or other value allows signup |
+| `onRegistration` | An error leaves the user in place and stops the thread. Failure does not delete the user |
+| `onLogin` (server) | Failures map to error 10157. OAuth login failures map to 10158 |
+| `onAuthNotifier` | Not yet documented. Returned actions and model changes are ignored |
+| `onApiCall` | For a `.well-known` path the hook does not serve, leave `$contentType` empty so Klai returns 404. Other failure reporting: Not yet documented |
+| Message received | Not yet documented. `receive` is awaited but its return value isn't applied; `listen` isn't awaited |
+| `onSiteMap` | A missing or malformed hook falls back to the static sitemap |
+| `onAppLoad` | Not yet documented |
+| `onFormLoad` | Not yet documented |
+
+Server hooks have 20 seconds before Klai treats them as failed. User create allows 30 seconds because it also runs registration. There is no retry after that limit. Since base code v2.1 an HTTP 408 timeout is a warning only.
+
+## Modify an existing hook
+
+- Read the current hook script back before changing it, and read it back again after the edit.
+- Read which other scripts and fields call the hook or depend on its result.
+- Keep the four-part canonical template: doc block, prove ownership from `$$BF_User`, business rules with the single-loop guard, retrieve data via `asJSON`.
+- Keep the `$$BF_*` names as written. Do not take identity from the page model, `$$BF_Query`, or the client payload.
+- Where this skill says "Not yet documented", say so and do not guess.
+- After a change that affects rendered data, verify through the normal app flow, not only the raw FileMaker output.
+
+## Test a hook on its own (Gate C)
+
+- Test each hook on its own before adding the next. Gate C needs each hook tested on its own.
+- In Development, verify a read-only hook request through the preview and inspect the Helper's request and response before testing any writes.
+- Open the helper file's utility layout: incoming data on one side, data sent back on the other. If the record never shows up, the hook never reached the server.
+- For `onFormRequest`, load the page and confirm the model data appears.
+- For `onUtility`, run that one `options.type` alone and confirm the guard loop shows errors as alerts.
+- Tick "hooks tested" and Gate C in the run record only after that hook has been tested on its own.
 
 ## Tab-change gate
 

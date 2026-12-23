@@ -79,5 +79,5 @@ End Loop
 
 - Slow API work: queue a workflow and return only what can be prepared quickly, such as a token or processing status. For slow utility hooks on the client side, `nonBlocking` lets other actions run meanwhile.
 - Login hook failures surface as error 10157 (OAuth login: 10158), usually a FileMaker-side issue.
-- What users see on failure: field validation alerts the raw error; data fetch rejects with a generic message; tab change shows an error toast; on-complete shows a toast; an HTTP 408 changes the error page text.
+- What users see on failure: deprecated tab change shows an error toast; deprecated on-complete shows a toast; an HTTP 408 changes the error page text. Timeout-specific UX for the hooks in use: Not yet documented.
 - Not yet documented: timeout-specific UX per hook. Transactions, Freeze Window, offset pagination and cookie handling in hook scripts were not observed.
